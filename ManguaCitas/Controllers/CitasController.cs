@@ -1,0 +1,319 @@
+﻿using ManguaCitas.Data.ManguaSQL;
+using ManguaCitas.Data.TrabajoSocial;
+using ManguaCitas.Models;
+using ManguaCitas.Models.TablasGeneradas;
+using ManguaCitas.Services;
+using ManguaCitas.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using NuGet.Protocol;
+using System.Data;
+
+namespace ManguaCitas.Controllers
+{
+    
+    public class CitasController : Controller
+    {
+        private readonly CitasService _citasService;
+        private readonly TrabajoSocialContext _context;
+        private readonly ManguaSQLContext _contextMangua;
+
+        public CitasController(CitasService citasService, TrabajoSocialContext context, ManguaSQLContext contextMangua)
+        {
+            _citasService = citasService;
+            _context = context;
+            _contextMangua = contextMangua;
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> ObtenerEventos(DateTime startorg, DateTime endorg, string vista, int? IdMedico, int? idEspecialidad)
+        {
+            var eventos = new List<object>();
+            var usuario = HttpContext.User.Identity?.Name;
+
+            try
+            {
+                using (var connection = new SqlConnection(_context.Database.GetDbConnection().ConnectionString))
+                {
+                    await connection.OpenAsync();
+
+                    using (var command = new SqlCommand())
+                    {
+                        command.Connection = connection;
+
+                        if (vista == "dayGridMonth")
+                        {
+                            command.CommandText = "sp_CitasResumenMensual";
+                            command.CommandType = CommandType.StoredProcedure;
+
+                            command.Parameters.AddWithValue("@FechaInicio", startorg.Date);
+                            command.Parameters.AddWithValue("@FechaFin", endorg.Date);
+                            command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value);
+                            command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value);
+                            command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value);
+
+                            using (var reader = await command.ExecuteReaderAsync())
+                            {
+                                while (await reader.ReadAsync())
+                                {
+                                    eventos.Add(new
+                                    {
+                                        title = reader.GetInt32(reader.GetOrdinal("TotalCitas")) + " citas",
+                                        start = reader.GetDateTime(reader.GetOrdinal("Fecha")).ToString("yyyy-MM-dd"),
+                                        allDay = true
+                                    });
+                                }
+                            }
+                        }
+                        else if (vista == "timeGridDay" || vista == "resourceTimeGridDay")
+                        {
+                            command.CommandText = "sp_CitasDetalleDiario";
+                            command.CommandType = CommandType.StoredProcedure;
+
+                            command.Parameters.AddWithValue("@FechaInicio", startorg);
+                            command.Parameters.AddWithValue("@FechaFin", endorg);
+                            command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value);
+                            command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value);
+                            command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value);
+
+                            using (var reader = await command.ExecuteReaderAsync())
+                            {
+                                while (await reader.ReadAsync())
+                                {
+                                    eventos.Add(new
+                                    {
+                                        id = reader["Id"].ToString(),
+                                        title = reader["Title"].ToString(),
+                                        start = Convert.ToDateTime(reader["Start"]).ToString("s"),
+                                        end = Convert.ToDateTime(reader["End"]).ToString("s"),
+                                        resourceId = Convert.ToInt32(reader["IdMedico"]),
+                                        extendedProps = new
+                                        {
+                                            idPaciente = reader["CodigoPaciente"].ToString(),
+                                            nombreMedico = reader["NombreMedico"].ToString(),
+                                            colorCohorte = reader["ColorCohorte"].ToString()
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return Json(eventos);
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(string.Empty, "Error trayendo datos: " + ex.Message);
+                return Json(eventos);
+            }
+        }
+
+        public async Task<IActionResult> AgendarCitas()
+        {
+            
+            return View("Agendar");
+        }
+
+        private string ObtenerEdad(DateTime fechaNacimiento, DateTime fechaReferencia)
+        {
+            var cumpleEsteAnio = fechaNacimiento.AddYears(fechaReferencia.Year - fechaNacimiento.Year);
+            var años = fechaReferencia.Year - fechaNacimiento.Year;
+            if (cumpleEsteAnio > fechaReferencia) años--;
+            return años.ToString();
+        }
+
+        public IActionResult Calendario()
+        {
+            var esMedico = User.Claims.FirstOrDefault(c => c.Type == "EsMedico")?.Value ?? "NO";
+            var rol = User.IsInRole("Super") ? "Super" :
+              User.IsInRole("Admin") ? "Admin" : "Usuario";
+            var usuario = HttpContext.User.Identity?.Name;
+            var idMedico = ObtenerIdMedicoDesdeUsuario(usuario);
+
+            if (rol == "Usuario" && !string.IsNullOrEmpty(usuario))
+            {
+                var especialidades = _context.MedicosEspecialidades
+                    .Where(me => me.IdMedico == idMedico)
+                    .Select(me => me.IdEspecialidad)
+                    .Distinct()
+                    .ToList();
+
+                ViewBag.MostrarFiltroEspecialidad = especialidades.Count > 1;
+            }
+
+
+            ViewBag.EsMedico = esMedico;
+            ViewBag.Rol = rol;
+
+            if (rol == "Super" || rol == "Admin")
+            {
+                // Suponiendo que tienes un contexto y clase MedicoViewModel:
+                var listaMedicos = _context.Medicos
+                    .Where(m => m.EstatusMedico) // si aplica
+                    .Select(m => new MedicoViewModel
+                    {
+                        IdMedico = m.IdMedico,
+                        NombreMedico = m.Nombre
+                    })
+                    .ToList();
+
+                ViewBag.Medicos = listaMedicos;
+            }
+
+            return View();
+        }
+
+        private int? ObtenerIdMedicoDesdeUsuario(string usuario)
+        {
+            if (string.IsNullOrEmpty(usuario))
+                return null;
+
+            var idMedico = _context.Medicos
+                .Where(m => m.UsuarioMedico == usuario)
+                .Select(m => (int?)m.IdMedico)
+                .FirstOrDefault();
+
+            return idMedico;
+        }
+
+        [HttpPost]
+        public IActionResult CrearCita(int PacienteId, int HorarioCitaId, DateTime Fecha)
+        {
+            if (Fecha.Date < DateTime.Today)
+            {
+                return BadRequest("No se pueden crear citas en fechas pasadas.");
+            }
+
+            try
+            {
+                _context.Database.ExecuteSqlInterpolated($@"
+            EXEC usp_CrearCita {PacienteId}, {HorarioCitaId}, {Fecha}");
+
+                return Ok(); // código 200 para AJAX
+            }
+            catch
+            {
+                return StatusCode(500); // para que el AJAX entre al bloque de error
+            }
+        }
+
+        [HttpGet]
+        public IActionResult HorariosDisponibles(DateTime fecha)
+        {
+            // Consulta SQL que trae los horarios que NO están ocupados ese día
+            var horariosOcupados = _context.PacCitas
+                .Where(c => c.FechaProximaVisita == fecha)
+                .Select(c => c.IdHorario)
+                .ToList();
+
+            var disponibles = _context.HorariosJornadaCitas
+                .Where(h => !horariosOcupados.Contains(h.IdBloqueH))
+                .OrderBy(h => h.HoraIni)
+                .ToList();
+
+            return Json(disponibles);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ObtenerMedicosComoRecursos(int? IdMedico = null, int? idEspecialidad = null, DateTime? fecha = null)
+        {
+            var fechaEvaluada = fecha ?? DateTime.Today;
+            var usuario = HttpContext.User.Identity?.Name;
+
+            try
+            {
+                var recursos = new List<object>();
+
+                using (var connection = _context.Database.GetDbConnection())
+                {
+                    await connection.OpenAsync();
+
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "sp_ObtenerMedicosDisponibles_ComoRecursos";
+                        command.CommandType = CommandType.StoredProcedure;
+
+                        var fechaParam = command.CreateParameter();
+                        fechaParam.ParameterName = "@Fecha";
+                        fechaParam.Value = fechaEvaluada;
+                        command.Parameters.Add(fechaParam);
+
+                        var usuarioParam = command.CreateParameter();
+                        usuarioParam.ParameterName = "@Usuario";
+                        usuarioParam.Value = !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value;
+                        command.Parameters.Add(usuarioParam);
+
+                        var idMedicoParam = command.CreateParameter();
+                        idMedicoParam.ParameterName = "@IdMedico";
+                        idMedicoParam.Value = IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value;
+                        command.Parameters.Add(idMedicoParam);
+
+                        var idEspecialidadParam = command.CreateParameter();
+                        idEspecialidadParam.ParameterName = "@IdEspecialidad";
+                        idEspecialidadParam.Value = idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value;
+                        command.Parameters.Add(idEspecialidadParam);
+
+                        using (var reader = await command.ExecuteReaderAsync())
+                        {
+                            while (await reader.ReadAsync())
+                            {
+                                recursos.Add(new
+                                {
+                                    id = reader.GetInt32(0),
+                                    title = reader.GetString(1)
+                                });
+                            }
+                        }
+                    }
+                }
+
+                return Json(recursos);
+            }
+            catch (Exception e)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Error llamando al procedimiento almacenado: " + e.Message
+                });
+            }
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> ObtenerMedicosPorEspecialidad(int idEspecialidad)
+        {
+            var lista = new List<object>();
+
+            using (var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString))
+            using (var cmd = new SqlCommand("sp_ObtenerMedicosPorEspecialidad", conn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad);
+
+                await conn.OpenAsync();
+
+                using (var reader = await cmd.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        lista.Add(new
+                        {
+                            id = reader.GetInt32(0),
+                            nombre = reader.GetString(1)
+                        });
+                    }
+                }
+            }
+
+            return Json(lista);
+        }    
+
+
+
+    }
+}

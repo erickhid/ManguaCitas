@@ -1,0 +1,55 @@
+﻿@model IEnumerable<ManguaCitas.Models.TablasGeneradas.MedicoAusencia>
+@{
+    ViewData["Title"] = "Listado de Ausencias de Médicos";
+}
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-calendar-times"></i> Listado de Ausencias de Médicos
+        </h3>
+    </div>
+    <div class="card-body">
+        <p>
+            <a asp-action="Create" class="btn btn-success" style="border-radius: 5px;">
+                <i class="fas fa-plus"></i> Nueva Ausencia
+            </a>
+        </p>
+        <table class="table table-bordered table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>Nombre del Médico</th>
+                    <th>Tipo de Ausencia</th>
+                    <th>Fecha Inicio</th>
+                    <th>Fecha Fin</th>
+                    <th>Descripción</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Medico.Nombre</td>  <!-- Mostrar el nombre del médico -->
+                        <td>@item.TipoAusencia</td>
+                        <td>@item.FechaInicio.ToString("dd-MM-yyyy")</td>
+                        <td>@item.FechaFin.ToString("dd-MM-yyyy")</td>
+                        <td>@item.Descripcion</td>
+                        <td>@item.Estado</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@item.IdAusenciaMedico" class="btn btn-info btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-eye"></i> Ver
+                            </a>
+                            <a asp-action="Edit" asp-route-id="@item.IdAusenciaMedico" class="btn btn-primary btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-edit"></i> Editar
+                            </a>
+                            <a asp-action="Delete" asp-route-id="@item.IdAusenciaMedico" class="btn btn-danger btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-trash-alt"></i> Eliminar
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

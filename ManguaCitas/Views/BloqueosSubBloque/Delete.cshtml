@@ -1,0 +1,52 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.BloqueoSubBloqueGlobal
+
+@{
+    ViewData["Title"] = "Eliminar Bloqueo de Sub-Bloque";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0"><i class="fas fa-trash me-2"></i> Confirmar eliminación</h5>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Fecha:</label>
+                <p class="form-control-plaintext">@Model.Fecha?.ToString("dd/MM/yyyy")</p>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Hora:</label>
+                <p class="form-control-plaintext">
+                    @if (Model.IdHorario.HasValue)
+                    {
+                        <!-- Sub-bloque seleccionado -->
+                        @(Model.HoraInicio?.ToString(@"hh\:mm") + " - " + Model.HoraFin?.ToString(@"hh\:mm"))
+                    }
+                    else
+                    {
+                        <!-- Rango manual -->
+                        @(Model.HoraInicio?.ToString(@"hh\:mm") + " - " + Model.HoraFin?.ToString(@"hh\:mm"))
+                    }
+
+                </p>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Motivo:</label>
+                <p class="form-control-plaintext">@Model.Motivo</p>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <a asp-action="Index" class="btn btn-secondary me-2">Cancelar</a>
+
+                <form asp-action="Delete" method="post" class="d-inline">
+                    <input type="hidden" asp-for="IdBloqueo" />
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-1"></i> Eliminar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

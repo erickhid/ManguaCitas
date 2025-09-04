@@ -1,0 +1,66 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.Medico
+
+@{
+    ViewData["Title"] = "Nuevo Médico";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-user-md"></i> Nuevo Médico
+        </h3>
+    </div>
+
+    <form asp-action="Create" method="post">
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <!-- Nombre -->
+            <div class="form-group mb-3">
+                <label asp-for="Nombre" class="form-label">Nombre del Médico</label>
+                <input asp-for="Nombre" class="form-control" placeholder="Nombre completo del médico" style="max-width: 500px;" />
+                <span asp-validation-for="Nombre" class="text-danger"></span>
+            </div>
+
+            <!-- Nombre Corto -->
+            <div class="form-group mb-3">
+                <label asp-for="NombreCorto" class="form-label">Nombre Corto del Médico</label>
+                <input asp-for="NombreCorto" class="form-control" placeholder="Nombre corto del médico" style="max-width: 500px;" />
+                <span asp-validation-for="NombreCorto" class="text-danger"></span>
+            </div>
+
+            <!-- Color Cohorte (Texto) -->
+            <div class="form-group mb-3">
+                <label asp-for="ColorCohorte" class="form-label">Color de Cohorte</label>
+                <input asp-for="ColorCohorte" class="form-control" placeholder="Ej. rojo, azul claro, verde menta" style="max-width: 500px;" />
+                <span asp-validation-for="ColorCohorte" class="text-danger"></span>
+                <small class="form-text text-muted">Escriba el nombre de un color que identifique la cohorte.</small>
+            </div>
+
+            <!-- Estatus Médico -->
+            <div class="form-group mb-3">
+                <label class="form-label">Estado</label>
+                <div class="form-check">
+                    <input asp-for="EstatusMedico" class="form-check-input" type="checkbox" value="true" />
+                    <label class="form-check-label" asp-for="EstatusMedico">Activo</label>
+                </div>
+                <span asp-validation-for="EstatusMedico" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="card-footer text-end" style="background-color: #e9ecef;">
+            <button type="submit" class="btn" style="background-color: #606eb2; color: white; border-radius: 5px;">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+            <a asp-action="Index" class="btn btn-secondary" style="border-radius: 5px;">
+                <i class="fas fa-arrow-left"></i> Cancelar
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

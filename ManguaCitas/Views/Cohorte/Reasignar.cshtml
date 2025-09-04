@@ -1,0 +1,43 @@
+﻿@{
+    ViewData["Title"] = "Reasignar Cohorte";
+}
+
+<h2>Reasignar Cohorte</h2>
+
+@if (TempData["Mensaje"] != null)
+{
+    <div class="alert alert-success">@TempData["Mensaje"]</div>
+}
+
+<form asp-action="Reasignar" method="post">
+    <div class="form-group">
+        <label>Médico que cubrirá encamamiento</label>
+        <select name="idMedicoOriginal" class="form-control" required>
+            <option value="">Seleccione un médico</option>
+            @foreach (var medico in (IEnumerable<dynamic>)ViewBag.Medicos)
+            {
+                <option value="@medico.IdMedico">@medico.Nombre</option>
+            }
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Usuario</label>
+        <input type="text" name="usuario" class="form-control" required />
+    </div>
+    <div class="form-group">
+        <label>Fecha Inicio</label>
+        <input type="date" name="fechaInicio" class="form-control" required />
+    </div>
+    <div class="form-group">
+        <label>Fecha Fin</label>
+        <input type="date" name="fechaFin" class="form-control" required />
+    </div>
+    <div class="form-group">
+        <label>Modo de Reasignación</label>
+        <select name="modo" class="form-control" required>
+            <option value="equitativo">Equitativo</option>
+            <option value="menorCarga">Menor carga</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Reasignar Cohorte</button>
+</form>

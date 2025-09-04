@@ -1,0 +1,191 @@
+﻿@{
+    ViewData["Title"] = "Asignar Cohorte Médica";
+}
+<div class="container">
+    <h2 class="mb-4">Asignar Cohorte Médica</h2>
+
+    <div class="mb-3 row">
+        <div class="col-md-4">
+            <label for="nhc" class="form-label">NHC del paciente</label>
+            <input type="text" id="nhc" class="form-control" />
+        </div>
+        <div class="col-md-2 align-self-end">
+            <button id="btnBuscar" class="btn btn-primary w-100">Buscar</button>
+        </div>
+    </div>
+
+    <div id="datosPaciente" class="mb-4"></div>
+    <div id="medicoAsignado" class="mb-3"></div>
+    <div id="resultadoMedicos" class="row"></div>
+</div>
+<div class="text-center mt-4">
+    <a asp-controller="Cohorte" asp-action="CohorteOpciones" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Volver al menú de opciones
+    </a>
+</div>
+
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        const basePath = document.body.dataset.basepath;
+
+        function cargarPacienteYEspecialidades(nhc, idEspecialidadPreselect = null) {
+            $("#datosPaciente").html('');
+            $("#resultadoMedicos").html('');
+
+            $.post(`${basePath}/Cohorte/BuscarPaciente`, { nhc: nhc }, function (response) {
+                if (response.success === false) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: response.message,
+                        confirmButtonColor: '#606eb2'
+                    });
+                    return;
+                }
+
+                $("#datosPaciente").html(response.paciente); // _InfoPaciente.cshtml
+
+                // 🔁 SIEMPRE pedimos todas las especialidades (tu backend ya lo soporta)
+                $.post(`${basePath}/Cohorte/ObtenerEspecialidades`, { nhc: nhc }, function (especialidades) {
+                    if (Array.isArray(especialidades) && especialidades.length > 0) {
+                        // Opcional: ordenar primero las que pertenecen
+                        const propias = especialidades.filter(e => e.pertenece === 1);
+                        const otras   = especialidades.filter(e => e.pertenece !== 1);
+                        const ordenadas = [...propias, ...otras];
+
+                        let selectHtml = `
+                            <div class="mb-3">
+                                <label for="especialidad" class="form-label">Especialidad:</label>
+                                <select id="especialidad" class="form-select">
+                                    <option value="">Seleccione una especialidad</option>`;
+
+                        ordenadas.forEach(e => {
+                            const extra = e.pertenece === 1 ? ' data-pertenece="1"' : '';
+                            selectHtml += `<option value="${e.value}"${extra}>${e.text}</option>`;
+                        });
+
+                        selectHtml += `</select></div>`;
+
+                        $("#datosPaciente").append(selectHtml);
+
+                        // Estilos para resaltar las que pertenecen (si no existe aún)
+                        if (!document.getElementById("cohorteStylesAsignacion")) {
+                            const style = document.createElement("style");
+                            style.id = "cohorteStylesAsignacion";
+                            style.textContent = `
+                                #especialidad option[data-pertenece="1"] {
+                                    background-color: #d1e7dd; /* verde claro */
+                                    font-weight: 600;
+                                }
+                            `;
+                            document.head.appendChild(style);
+                        }
+
+                        // ✅ Enlazar el change con la validación estricta (punto 1)
+                        $("#especialidad").on("change", function () {
+                            const idEsp = ($(this).val() || "").toString().trim();
+                            if (!idEsp || idEsp === "0") {
+                                $("#medicoAsignado").html('');
+                                $("#resultadoMedicos").html('');
+                                return;
+                            }
+                            $.post(`${basePath}/Cohorte/BuscarMedicosPorEspecialidad`, {
+                                nhc: nhc,
+                                idEspecialidad: idEsp
+                            }, function (data) {
+                                $("#medicoAsignado").html(data.medicoActualHtml);
+                                $("#resultadoMedicos").html(data.tarjetasHtml);
+                            });
+                        });
+
+                        // 👇 Autoselección
+                        if (idEspecialidadPreselect) {
+                            // 1) Si nos pasan una especialidad, la mantenemos seleccionada
+                            $("#especialidad").val(String(idEspecialidadPreselect)).trigger("change");
+                        } else {
+                            // 2) Si no, seleccionamos la primera que pertenece al paciente
+                            const primeraPropia = $("#especialidad option[data-pertenece='1']").first();
+                            if (primeraPropia.length) {
+                                $("#especialidad").val(primeraPropia.val()).trigger("change");
+                            } else {
+                                // 3) Si no pertenece a ninguna, dejamos placeholder y limpiamos tarjetas
+                                $("#especialidad").val("");
+                                $("#medicoAsignado").html('');
+                                $("#resultadoMedicos").html('');
+                            }
+                        }
+                    }
+                });
+            });
+        }
+
+        const nhc = document.getElementById('nhc');
+        const btn = document.getElementById('btnBuscar');
+        nhc?.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); btn?.click(); }
+        });
+
+        // Botón buscar paciente
+        $("#btnBuscar").on("click", function () {
+            const nhc = $("#nhc").val().trim();
+            if (nhc === "") {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Campo vacío',
+                    text: 'Por favor, ingrese el NHC del paciente',
+                    confirmButtonColor: '#606eb2'
+                });
+                return;
+            }
+            cargarPacienteYEspecialidades(nhc);
+        });
+
+        // Asignar médico desde tarjeta
+        $(document).on("click", ".btn-asignar", function () {
+            const idMedico = $(this).data("idmedico");
+            const nhc = $("#nhc").val();
+            const idEspecialidad = $("#especialidad").val();
+
+            if (!idEspecialidad) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Especialidad no seleccionada',
+                    text: 'Debe seleccionar una especialidad antes de asignar un médico.',
+                    confirmButtonColor: '#606eb2'
+                });
+                return;
+            }
+
+            $.post(`${basePath}/Cohorte/AsignarMedico`, {
+                nhc: nhc,
+                idMedico: idMedico,
+                idEspecialidad: idEspecialidad
+            }, function (data) {
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: '¡Éxito!',
+                        text: 'Médico asignado exitosamente',
+                        confirmButtonColor: '#606eb2'
+                    }).then(() => {
+                        // 👇 en lugar de $("#btnBuscar").click();
+                        cargarPacienteYEspecialidades(nhc, idEspecialidad);
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: data.message || 'No se pudo asignar el médico.',
+                        confirmButtonColor: '#606eb2'
+                    });
+                }
+            });
+        });
+    </script>
+}
+
+
+

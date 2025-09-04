@@ -1,0 +1,80 @@
+﻿@model ManguaCitas.Models.Menu.MenuDeleteVM
+@{
+    ViewData["Title"] = "Eliminar Menú";
+}
+
+<div class="content-header">
+    <h4>@ViewData["Title"]</h4>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<div class="card border-danger">
+    <div class="card-body">
+        <h5 class="card-title text-danger">
+            <i class="fas fa-exclamation-triangle me-2"></i> ¿Seguro que deseas eliminar este menú?
+        </h5>
+
+        <dl class="row">
+            <dt class="col-sm-3">Título</dt>
+            <dd class="col-sm-9">@Model.Titulo</dd>
+
+            <dt class="col-sm-3">Ruta</dt>
+            <dd class="col-sm-9">
+                @if (!string.IsNullOrEmpty(Model.Url))
+                {
+                    <code>@Model.Url</code>
+                }
+                else
+                {
+
+                    <code>@Model.Controller / @Model.Action</code>
+                }
+            </dd>
+
+            <dt class="col-sm-3">Icono</dt>
+            <dd class="col-sm-9"><i class="@Model.IconCss"></i> <small class="text-muted">@Model.IconCss</small></dd>
+
+            <dt class="col-sm-3">Submenús</dt>
+            <dd class="col-sm-9">
+                @if (Model.HasChildren)
+                {
+                    <span class="badge bg-warning text-dark">@Model.DescendantsCount</span>
+                    <span class="text-muted"> (se pueden eliminar en cascada)</span>
+                }
+                else
+                {
+                    <span class="badge bg-success">0</span>
+                }
+            </dd>
+        </dl>
+
+        <form asp-action="DeleteConfirmed" method="post" class="mt-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+
+            @if (Model.HasChildren)
+            {
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="cascade" id="cascade" value="true" />
+                    <label class="form-check-label" for="cascade">
+                        Eliminar <strong>también</strong> todos los submenús (eliminación en cascada)
+                    </label>
+                </div>
+
+                <div class="alert alert-warning">
+                    <strong>Atención:</strong> esta acción eliminará el menú seleccionado y
+                    <strong>@Model.DescendantsCount</strong> submenú(s) asociados, incluyendo sus permisos (perfiles/ubicaciones).
+                </div>
+            }
+
+            <button type="submit" class="btn btn-danger">
+                <i class="fas fa-trash me-1"></i> Eliminar
+            </button>
+            <a class="btn btn-secondary" asp-action="Index">Cancelar</a>
+        </form>
+    </div>
+</div>

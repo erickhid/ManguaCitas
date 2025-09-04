@@ -1,0 +1,26 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.ParametrosConfiguracion
+@{
+    ViewData["Title"] = "Eliminar Parámetro";
+}
+<div class="card card-danger">
+    <div class="card-header">
+        <h5><i class="fas fa-trash-alt me-2"></i> Eliminar Parámetro</h5>
+    </div>
+    <div class="card-body">
+        <p>¿Estás seguro de que deseas eliminar el siguiente parámetro?</p>
+        <dl class="row">
+            <dt class="col-sm-4">Nombre del Parámetro</dt>
+            <dd class="col-sm-8">@Model.NombreParametro</dd>
+
+            <dt class="col-sm-4">Valor del Parámetro</dt>
+            <dd class="col-sm-8">@Model.ValorParametro</dd>
+        </dl>
+    </div>
+    <form asp-action="DeleteConfirmed">
+        <input type="hidden" asp-for="NombreParametro" />
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-danger"><i class="fas fa-trash"></i> Eliminar</button>
+            <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>

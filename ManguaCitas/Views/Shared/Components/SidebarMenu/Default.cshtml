@@ -1,0 +1,12 @@
+﻿@using ManguaCitas.Models.TrabajoSocial
+@model List<MenuItem>
+
+
+<nav class="mt-2">
+    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+        @foreach (var root in Model.OrderBy(x => x.Orden))
+        {
+            @await Html.PartialAsync("Components/SidebarMenu/_Node", root)
+        }
+    </ul>
+</nav>

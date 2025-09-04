@@ -1,0 +1,53 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using System.IO;
+using System.Threading.Tasks;
+
+namespace ManguaCitas.Controllers.Extensions
+{
+    public static class ControllerExtensions
+    {
+        public static async Task<string> RenderViewAsync<TModel>(
+            this Controller controller,
+            string viewName,
+            TModel model,
+            bool partial = false)
+        {
+            if (string.IsNullOrEmpty(viewName))
+                viewName = controller.ControllerContext.ActionDescriptor.ActionName;
+
+            controller.ViewData.Model = model;
+
+            using (var writer = new StringWriter())
+            {
+                var serviceProvider = controller.HttpContext.RequestServices;
+                var viewEngine = (ICompositeViewEngine)serviceProvider.GetService(typeof(ICompositeViewEngine));
+                var tempDataProvider = (ITempDataProvider)serviceProvider.GetService(typeof(ITempDataProvider));
+
+                var actionContext = new ActionContext(
+                    controller.HttpContext,
+                    controller.RouteData,
+                    controller.ControllerContext.ActionDescriptor,
+                    controller.ModelState);
+
+                var viewResult = viewEngine.FindView(actionContext, viewName, !partial);
+
+                if (!viewResult.Success)
+                    throw new FileNotFoundException($"Vista '{viewName}' no fue encontrada.");
+
+                var viewContext = new ViewContext(
+                    actionContext,
+                    viewResult.View,
+                    controller.ViewData,
+                    controller.TempData,
+                    writer,
+                    new HtmlHelperOptions());
+
+                await viewResult.View.RenderAsync(viewContext);
+                return writer.GetStringBuilder().ToString();
+            }
+        }
+    }
+}

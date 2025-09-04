@@ -1,0 +1,507 @@
+:root {
+    --azul-principal: #606eb2;
+    --azul-hover: #3f3977;
+    --gris-claro: #606eb2;
+    --gris-claro-base: #e9ecef;
+    --blanco: #e9ecef;
+    --texto-oscuro: #343a40;
+}
+
+/* Topbar */
+.main-header.navbar {
+    background-color: var(--gris-claro) !important;
+    color: var(--texto-oscuro) !important;
+    border-bottom: 2px solid var(--azul-principal);
+}
+
+.main-header .nav-link {
+    color: var(--texto-oscuro) !important;
+}
+
+    .main-header .nav-link:hover {
+        color: var(--azul-hover) !important;
+    }
+
+/* Sidebar */
+.main-sidebar {
+    background-color: var(--azul-principal) !important;
+    overflow: visible; /* ya lo tenías, lo reafirmamos */
+    z-index: 3000; /* subir por encima de content-wrapper */
+}
+
+    .main-sidebar .brand-link {
+        background-color: var(--azul-hover) !important;
+        color: var(--blanco) !important;
+    }
+
+    .main-sidebar .nav-sidebar > .nav-item > .nav-link.active {
+        background-color: var(--blanco) !important;
+        color: var(--azul-principal) !important;
+        font-weight: bold;
+    }
+
+    .main-sidebar .nav-link {
+        color: var(--blanco) !important;
+    }
+
+        .main-sidebar .nav-link:hover {
+            background-color: var(--azul-hover) !important;
+            color: var(--blanco) !important;
+        }
+
+/* Footer */
+.main-footer {
+    background-color: var(--gris-claro-base);
+    color: var(--texto-oscuro);
+}
+
+.content-wrapper {
+    background-color: #e9ecef !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+    position: relative; /* nuevo contexto de apilamiento */
+    z-index: 1; /* debajo del sidebar */
+}
+
+.btn-primary {
+    background-color: #606eb2 !important;
+    border-color: #606eb2 !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: #4e5c99 !important; /* una versión más oscura para hover */
+    border-color: #4e5c99 !important;
+}
+
+#calendar {
+    background-color: #e9ecef !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.card {
+    background-color: #e9ecef !important;
+
+}
+
+/* Fondo general del calendario */
+.fc, .fc-theme-standard {
+    background-color: #e9ecef !important;
+}
+
+/* Botones del header (Hoy, Mes, Semana, Día) */
+.fc-button {
+    background-color: #606eb2 !important;
+    border-color: #606eb2 !important;
+    color: #fff !important;
+}
+
+.fc-button:hover {
+    background-color: #4f5ca0 !important;
+    border-color: #4f5ca0 !important;
+}
+
+/* Títulos de los días de la semana (Lun, Mar, etc.) */
+.fc-col-header-cell-cushion {
+    color: #343a40 !important;
+    font-weight: 600;
+}
+
+/* Números de los días (1, 2, 3...) en la vista mensual */
+.fc-daygrid-day-number {
+    color: #495057 !important;
+    font-weight: 500;
+}
+
+/* Fondo de los eventos */
+.fc-event {
+    border: none !important;
+    color: white !important;
+    padding: 2px 4px;
+    font-size: 0.85rem;
+    border-radius: 4px;
+}
+
+/* Cambia el color de texto al pasar el cursor sobre el evento */
+.fc-event:hover {
+    color: #ffffff !important;
+}
+
+/* Íconos y texto en topbar */
+.main-header .nav-link,
+.main-header .navbar-nav .nav-link,
+.main-header .navbar-nav .dropdown-menu a {
+    color: #ffffff !important;
+}
+
+    /* Hover en íconos y enlaces */
+    .main-header .nav-link:hover,
+    .main-header .navbar-nav .nav-link:hover,
+    .main-header .navbar-nav .dropdown-menu a:hover {
+        color: #e9ecef !important;
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+
+/* Fondo del dropdown */
+.main-header .dropdown-menu {
+    background-color: #606eb2;
+    border: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+/* Separador de íconos y texto más suave */
+.main-header .dropdown-item i {
+    margin-right: 6px;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #e9ecef;
+}
+
+/* Personalización de la tabla */
+.table {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 1rem;
+    background-color: transparent;
+}
+
+/* Estilos generales (para pantallas grandes) */
+#horariosContainer table {
+    font-size: 0.75rem; /* Tamaño de texto más pequeño */
+    width: 100%; /* La tabla ocupa todo el ancho disponible */
+    table-layout: fixed; /* Las celdas de la tabla tienen un tamaño fijo */
+}
+
+#horariosContainer th, #horariosContainer td {
+    padding: 0.3rem; /* Menos espacio dentro de celdas */
+    white-space: normal; /* salto de línea en celdas */
+    overflow: hidden; /* Ocultar el contenido que no cabe */
+    text-overflow: ellipsis; /* Añadir puntos suspensivos si el contenido no cabe */
+}
+
+/* Hacer que los encabezados de la tabla se mantengan fijos al hacer scroll vertical */
+#horariosContainer th {
+    position: sticky;
+    top: 0;
+    background-color: #fff; /* Fondo blanco para evitar que se mezcle con el contenido */
+    z-index: 2; /* Asegura que los encabezados estén sobre el contenido */
+}
+
+/* Hacer que la primera columna se mantenga fija al hacer scroll horizontal */
+#horariosContainer td:first-child, #horariosContainer th:first-child {
+    position: sticky;
+    left: 0;
+    background-color: #fff; /* Fondo blanco para evitar que se mezcle con el contenido */
+    z-index: 1; /* Asegura que la columna se quede por encima del contenido */
+}
+
+/* Asegurarse de que la tabla sea scrollable en pantallas pequeñas */
+#horariosContainer {
+    overflow-x: auto; /* Asegura el scroll horizontal cuando sea necesario */
+    overflow-y: auto; /* Asegura el scroll vertical cuando sea necesario */
+}
+
+#horariosContainer button {
+    font-size: 0.7rem; /* Botones más pequeños */
+    padding: 0.25rem 0.4rem; /* Menor padding en botones */
+    min-width: 60px; /* Para que no se expandan mucho */
+}
+
+#horariosContainer .btn {
+    width: 100%; /* Botón ocupa todo el ancho de la celda */
+}
+
+#tablaHorarios h5 {
+    font-size: 1rem; /* Título más compacto */
+}
+
+/* Estilos para dispositivos más pequeños (tabletas y teléfonos) */
+@media (max-width: 768px) {
+    /* Ajustes de tamaño de fuente y padding */
+    #horariosContainer table {
+        font-size: 0.7rem; /* Ajusta el tamaño de fuente para pantallas pequeñas */
+        width: 100%;
+        table-layout: auto; /* Hace que la tabla ajuste automáticamente sus columnas */
+    }
+
+    #horariosContainer th, #horariosContainer td {
+        padding: 0.2rem; /* Reducir padding en celdas */
+        text-align: center; /* Centra el contenido de las celdas */
+        white-space: normal; /* Permite que el texto de las celdas se ajuste en varias líneas */
+    }
+
+    #horariosContainer button {
+        font-size: 0.6rem; /* Ajustar tamaño de fuente de botones */
+        padding: 0.2rem 0.3rem; /* Reducir padding en botones */
+    }
+
+}
+
+/* Estilos para pantallas muy pequeñas (smartphones) */
+@media (max-width: 480px) {
+    /* Hacer los botones aún más pequeños */
+    #horariosContainer button {
+        font-size: 0.4rem; /* Ajuste adicional para tamaños pequeños */
+        padding: 0.15rem 0.3rem;
+    }
+
+    /* Ajustar las celdas para que no se vean tan grandes */
+    #horariosContainer th, #horariosContainer td {
+        padding: 0.1rem;
+    }
+
+    /* Redefinir la visibilidad de la tabla si es necesario */
+    #horariosContainer table {
+        font-size: 0.6rem; /* Reducir aún más el tamaño de la fuente */
+    }
+
+    /* Evitar el desbordamiento horizontal */
+    #horariosContainer {
+        overflow-x: hidden; /* Evitar el scroll horizontal */
+    }
+}
+
+/* Submenús activos (nav-treeview) */
+.sidebar-dark-primary .nav-sidebar .nav-treeview > .nav-item > .nav-link.active {
+    background-color: #ffffff !important;
+    color: #212529 !important;
+    font-weight: bold !important;
+}
+
+/* Íconos dentro de submenús activos */
+.sidebar-dark-primary .nav-sidebar .nav-treeview > .nav-item > .nav-link.active .nav-icon {
+    color: #212529 !important;
+}
+
+/* Mejorar visibilidad en hover también */
+.sidebar-dark-primary .nav-sidebar .nav-treeview > .nav-item > .nav-link:hover {
+    background-color: #f8f9fa !important;
+    color: #212529 !important;
+}
+
+.fc-timegrid-event {
+    height: 100% !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    overflow: hidden;
+    padding: 2px !important;
+    font-size: 0.75rem;
+    line-height: 1.1;
+}
+
+
+/* ======== FLYOUT PANEL HACIA LA DERECHA - ESTILOS ======== */
+ /* permitir que el flyout flote por fuera */
+
+    /*.main-sidebar .nav-sidebar .nav-item.has-treeview {
+        position: relative;
+    }
+
+        .main-sidebar .nav-sidebar .nav-item.has-treeview > .nav-treeview {
+            position: absolute;
+            top: 0;*/ /* ajusta si quieres separarlo del padre: p.ej. 6px */
+            /*left: 100%;*/ /* flota hacia la derecha del sidebar */
+            /*min-width: 260px;
+            max-height: 80vh;
+            overflow: auto;
+            display: none;*/ /* oculto por defecto; se muestra en hover/click */
+            /*background: #ffffff;*/ /* panel claro flotante */
+            /*border: 1px solid #e9ecef;
+            border-radius: .5rem;
+            box-shadow: 0 10px 24px rgba(0,0,0,.12);
+            z-index: 2000;
+            padding: .25rem .25rem;
+        }
+
+    .main-sidebar .nav-treeview .nav-link {
+        background: transparent !important;
+        color: #334155 !important;
+        border-radius: .4rem;
+        margin: 2px 4px;
+        padding: .5rem .75rem .5rem 2rem;
+    }
+
+        .main-sidebar .nav-treeview .nav-link:hover {
+            background: #f2f3fb !important;
+            color: #1f2d3d !important;
+        }
+
+        .main-sidebar .nav-treeview .nav-link.active {
+            background: #606eb2 !important;
+            color: #fff !important;
+        }*/
+
+    /* Mostrar el panel flotante en hover o foco dentro */
+    /*.main-sidebar .nav-item.has-treeview:hover > .nav-treeview,
+    .main-sidebar .nav-item.has-treeview:focus-within > .nav-treeview {
+        display: block;
+    }*/
+
+    /* Chevron: girarlo cuando está abierto (hover o .menu-open) */
+    /*.main-sidebar .nav-item.has-treeview > .nav-link .right {
+        transition: transform .2s ease;
+    }
+
+    .main-sidebar .nav-item.has-treeview:hover > .nav-link .right,
+    .main-sidebar .nav-item.has-treeview.menu-open > .nav-link .right {
+        transform: rotate(-90deg);*/ /* apunta a la derecha cuando está abierto */
+    /*}*/
+
+    /* Acento del padre en hover */
+    /*.main-sidebar .nav-item.has-treeview > .nav-link:hover {
+        background: rgba(255,255,255,0.05);
+    }*/
+
+/* RESPONSIVE: en pantallas pequeñas usa despliegue vertical estándar */
+/*@media (max-width: 992px) {
+    .main-sidebar .nav-sidebar .nav-item.has-treeview > .nav-treeview {
+        position: static;
+        display: none;*/ /* AdminLTE controlará la apertura con .menu-open */
+        /*background: transparent;
+        border: 0;
+        box-shadow: none;
+        border-radius: 0;
+        padding: 0;
+    }
+
+    .main-sidebar .nav-item.has-treeview.menu-open > .nav-treeview {
+        display: block;
+    }
+}*/
+/* ======== /FLYOUT ======== */
+
+/* (Tus estilos existentes) */
+/*.card-capacidad-baja,
+.card-capacidad-media,
+.card-capacidad-alta {
+    background-color: transparent !important;*/ /* Primero limpiamos */
+    /*background-image: none !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+    border-width: 2px !important;
+    border-style: solid !important;
+    border-radius: 0.5rem !important;
+}
+
+.card-capacidad-baja {
+    background-color: #e0f2fe !important;*/ /* Azul claro */
+    /*border-color: #90cdf4 !important;
+}
+
+.card-capacidad-media {
+    background-color: #fff9db !important;*/ /* Amarillo suave */
+    /*border-color: #ffe69c !important;
+}
+
+.card-capacidad-alta {
+    background-color: #fde2e4 !important;*/ /* Rosado claro */
+    /*border-color: #f5c2c7 !important;
+}
+
+.card-hover:hover {
+    transform: translateY(-6px) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2) !important;
+}
+
+.btn-asignar {
+    background-color: #606eb2 !important;
+    border: none;
+}
+
+    .btn-asignar:hover {
+        background-color: #3f3977 !important;
+    }*/
+
+/* ===== Submenú con panel de fondo — mayor contraste ===== */
+
+/* Panel del submenú cuando el grupo está abierto */
+.sidebar-dark-primary .nav-sidebar .nav-item.has-treeview.menu-open > .nav-treeview {
+    /* Aumenta la opacidad para que se note más el bloque */
+    background: rgba(96, 110, 178, 0.24); /* antes era ~0.06–0.10 */
+    /* Si aún lo ves tenue, sube a 0.30 o 0.34 */
+    border-left: 4px solid #606eb2; /* acento institucional */
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    margin: 6px 10px 10px 14px;
+    padding: 10px 8px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.18); /* separación del fondo */
+}
+
+/* Resaltar el padre cuando está abierto (un poco más intenso) */
+.sidebar-dark-primary .nav-item.has-treeview.menu-open > .nav-link {
+    background: rgba(96, 110, 178, 0.35);
+    border-radius: 8px;
+}
+
+/* Sub-opciones dentro del panel */
+.sidebar-dark-primary .nav-treeview .nav-link {
+    color: #e8ecf3; /* texto más claro */
+    border-radius: 8px;
+    margin: 3px 4px;
+}
+
+    .sidebar-dark-primary .nav-treeview .nav-link:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+    }
+
+    .sidebar-dark-primary .nav-treeview .nav-link.active {
+        background: #606eb2; /* activo con tu color institucional */
+        color: #ffffff;
+    }
+
+/* Línea separadora sutil opcional entre ítems del submenú */
+.sidebar-dark-primary .nav-treeview .nav-item + .nav-item .nav-link {
+    border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+/* Pager visual */
+#citaPagerRow {
+    background: #e9ecef; /* tu fondo */
+    border-radius: .5rem;
+    padding: .5rem .75rem;
+}
+
+.cita-pager .btn-nav {
+    background-color: #606eb2; /* color marca */
+    border-color: #606eb2;
+    color: #fff;
+}
+
+    .cita-pager .btn-nav:hover {
+        background-color: #4f5dad;
+        border-color: #4f5dad;
+        color: #fff;
+    }
+
+    /* Estado deshabilitado con alto contraste (sin opacidad baja) */
+    .cita-pager .btn-nav:disabled,
+    .cita-pager .btn-nav.disabled {
+        background-color: #bfc5e0;
+        border-color: #bfc5e0;
+        color: #fff;
+        opacity: 1;
+        cursor: not-allowed;
+    }
+
+/* Pastilla contador 1/2 */
+.cita-pager .count-pill {
+    background: #fff;
+    border: 1px solid #ced4da;
+    color: #212529;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    min-width: 3rem;
+    display: inline-block;
+    text-align: center;
+}
+
+

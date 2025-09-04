@@ -1,0 +1,466 @@
+﻿@using ManguaCitas.ViewModels
+@{
+    ViewData["Title"] = "Calendario de Citas";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<style>
+    /* Forzar que todos los eventos en un mismo bloque compartan el espacio de forma pareja */
+    .fc-timegrid-event-harness {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: stretch !important;
+    }
+
+    .fc-v-event {
+        flex: 1 1 0 !important;
+        max-width: unset !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
+        margin-right: 1px;
+        margin-left: 0;
+        background: none;
+    }
+
+    .fc-event-main {
+        width: 100% !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        font-size: 11px;
+    }
+
+    .fc-timegrid-slot {
+        height: 40px !important;
+    }
+</style>
+
+<!-- Encabezado del contenido -->
+<div class="content-header">
+    <div class="container-fluid">
+        <div class="row mb-2">
+            <div class="col-sm-6">
+                <h1 class="m-0">@ViewData["Title"]</h1>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Contenido principal -->
+<div class="content">
+    <div class="container-fluid">
+        <!-- Botón para nueva cita -->
+        <div class="mb-3">
+            <a asp-controller="Citas" asp-action="AgendarCitas" class="btn btn-primary">
+                Ver Cita
+            </a>
+        </div>
+
+        @if (ViewBag.Rol == "Super" || ViewBag.Rol == "Admin" || ViewBag.MostrarFiltroEspecialidad == true)
+        {
+            <div class="mb-2">
+                <label for="filtroEspecialidad">Filtrar por especialidad:</label>
+                <select id="filtroEspecialidad" class="form-select form-select-sm" style="max-width: 300px;">
+                    
+                </select>
+            </div>
+        }
+        
+        @if (ViewBag.Rol == "Super" || ViewBag.Rol == "Admin")
+        {
+            <div class="mb-2">
+                <label for="filtroMedico">Filtrar por médico:</label>
+                <select id="filtroMedico" class="form-select form-select-sm" style="max-width: 300px;">
+                    <option value="">Todos los médicos</option>
+                    @foreach (var medico in ViewBag.Medicos as List<MedicoViewModel>)
+                    {
+                        <option value="@medico.IdMedico">@medico.NombreMedico</option>
+                    }
+                </select>
+            </div>
+        }
+
+        <!-- Contenedor del calendario -->
+        <div class="card">
+            <div class="card-body">
+                <div id="calendar"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let calendar; //variable global
+        const basePath = document.body.dataset.basepath;
+
+        $(document).ready(function () {
+            const rol = '@ViewBag.Rol';
+
+            if (rol === 'Super' || rol === 'Admin') {
+                $.post(`${basePath}/Cohorte/ObtenerEspecialidades`, { modo: 'Todas' }, function (data) {
+                    const select = $("#filtroEspecialidad");
+                    data.forEach(e => {
+                        select.append(`<option value="${e.value}">${e.text}</option>`);
+                    });
+
+                    select.val("1").change(); // selecciona Medicina Interna por defecto
+                });
+            }
+        });
+
+        $("#filtroEspecialidad").on("change", function () {
+            const idEspecialidad = $(this).val();
+
+            $.get(`${basePath}/Citas/ObtenerMedicosPorEspecialidad`, { idEspecialidad: idEspecialidad }, function (medicos) {
+                const select = $("#filtroMedico");
+                select.empty();
+                select.append(`<option value="">Todos los médicos</option>`);
+                medicos.forEach(m => {
+                    select.append(`<option value="${m.id}">${m.nombre}</option>`);
+                });
+
+                calendar.refetchEvents();
+                calendar.refetchResources();
+            });
+        });
+        
+        document.addEventListener('DOMContentLoaded', function () {
+            var calendarEl = document.getElementById('calendar');
+            let vistaActiva = 'dayGridMonth';
+
+            calendar = new FullCalendar.Calendar(calendarEl, {
+                schedulerLicenseKey: 'CC-Attribution-NonCommercial-NoDerivatives',                
+                initialView: 'dayGridMonth',
+                themeSystem: 'bootstrap5',
+                locale: 'es',
+                height: 650,
+                slotMinTime: '07:00:00',
+                slotMaxTime: '14:00:00',
+                slotDuration: '00:10:00',
+                eventOverlap: true,
+                slotEventOverlap: true,
+                eventMaxStack: 11,
+                eventOrder: "title",
+                expandRows: true,
+                views: {
+                    resourceTimeGridDay: {
+                        type: 'resourceTimeGrid',
+                        duration: { days: 1 },
+                        buttonText: 'Vista Médicos'
+                    },
+                    dayGridMonth: {
+                        type: 'dayGridMonth',
+                        buttonText: 'Vista Mensual'
+                    }
+                },
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,resourceTimeGridDay'
+                },
+                buttonText: {
+                    prev: 'Anterior',  // Texto personalizado para el botón "Anterior"
+                    next: 'Siguiente', // Texto personalizado para el botón "Siguiente"
+                    today: 'Hoy',     // Texto personalizado para el botón "Hoy"
+                    // month: 'Mes',      // Texto personalizado para el botón "Mes"
+                    // week: 'Semana',    // Texto personalizado para el botón "Semana"
+                    // day: 'Día'         // Texto personalizado para el botón "Día"
+                },
+                resources: function (fetchInfo, successCallback, failureCallback) {
+                    const idMedicoSeleccionado = $('#filtroMedico').val() || null;
+                    // console.log("Llamando a ObtenerMedicosComoRecursos con:", {
+                    //     fecha: fetchInfo.startStr,
+                    //         idMedico: $('#filtroMedico').val() || null,
+                    //         idEspecialidad: $('#filtroEspecialidad').val() || null
+                    // });
+
+                    $.ajax({
+                        url: '@Url.Action("ObtenerMedicosComoRecursos", "Citas")',
+                        type: 'GET',
+                        data: {
+                            idMedico: $('#filtroMedico').val() || null,
+                            idEspecialidad: $('#filtroEspecialidad').val() || null,
+                            fecha: fetchInfo.startStr
+                        },
+                        success: function (data) {
+                            //console.log("Recursos devueltos:", data);
+                            if (Array.isArray(data) && data.length > 0) {
+                                successCallback(data);
+                            } else {
+                                console.warn("No se devolvieron recursos.");
+                                successCallback([]); // evita que el calendario se rompa
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            console.error("Error cargando médicos:", error);
+                            failureCallback(error);
+                        }
+                    });
+                },
+                dateClick: function (info) {
+                    //calendar.changeView('timeGridDay', info.dateStr);
+                    if (vistaActiva === 'resourceTimeGridDay') {
+                        calendar.changeView('resourceTimeGridDay', info.dateStr);
+                    } else {
+                        calendar.changeView('resourceTimeGridDay', info.dateStr);
+                    }
+                },
+                events: function (fetchInfo, successCallback, failureCallback) {
+                    let fechaInicio;
+                    let fechaFin;
+                    //console.log("paso por eventos");
+                    if (vistaActiva === 'timeGridDay' || vistaActiva === 'resourceTimeGridDay') {
+                        //console.log("entro segun la vista activa")
+                        fechaInicio = new Date(fetchInfo.startStr);
+                        fechaFin = new Date(fetchInfo.startStr);
+                        fechaInicio.setHours(0, 0, 0, 0);
+                        fechaFin.setHours(23, 59, 59, 999);
+
+                        //console.log("fechas: " + fechaInicio.toISOString() + " " + fechaFin.toISOString())
+                    } else {
+                        fechaInicio = new Date(fetchInfo.start);
+                        fechaFin = new Date(fetchInfo.end);
+                    }
+
+                    $.ajax({
+                        url: '@Url.Action("ObtenerEventos", "Citas")',
+                        type: 'GET',
+                        data: {
+                            startorg: fechaInicio.toISOString(),
+                            endorg: fechaFin.toISOString(),
+                            vista: vistaActiva,
+                            idMedico: $('#filtroMedico').val() || null,
+                            idEspecialidad: $('#filtroEspecialidad').val() || null
+                        },
+                        success: function (data) {
+                            if (Array.isArray(data)) {
+                                //console.log("Datos devueltos: ", data)
+                                successCallback(data);
+                            } else {
+                                failureCallback();
+                            }
+                        },
+                        error: function () {
+                            alert("Error al cargar eventos");
+                            failureCallback();
+                        }
+                    });
+                },
+                eventTimeFormat: {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    meridiem: false
+                },
+                eventDidMount: function (info) {
+                    // Aplicar estilo por CSS si FullCalendar no reparte bien
+                    info.el.style.flex = "1 1 auto";
+                    info.el.style.minWidth = "0";
+                    info.el.style.maxWidth = "100%";
+                    info.el.style.margin = "1px";
+                    info.el.style.boxSizing = "border-box";
+                    info.el.style.height = "100%"; // permite al contenido ocupar todo el bloque
+
+                    const idMedico = parseInt(info.event.extendedProps.idMedico) || 0;
+                    const offsetPorMedico = (idMedico % 10) * 2; // da un pequeño desplazamiento horizontal
+                    info.el.style.marginLeft = offsetPorMedico + "px";
+
+                    // Log para depuración
+                    // console.log("Evento renderizado:", {
+                    //     title: info.event.title,
+                    //     width: info.el.style.width,
+                    //     left: info.el.style.left
+                    // });
+                },
+                eventContent: function (arg) {
+                    const esMedico = '@ViewBag.EsMedico';
+                    if (arg.view.type === 'timeGridDay' || arg.view.type === 'resourceTimeGridDay') {
+                        const idPaciente = arg.event.extendedProps.idPaciente;
+                        const title = arg.event.title;
+                        const nombreMedico = arg.event.extendedProps.nombreMedico;
+                        const color = obtenerColorHex(arg.event.extendedProps.colorCohorte);
+
+                        const container = document.createElement('div');
+                        container.style.backgroundColor = color || '#6c757d';
+                        container.style.padding = '2px 4px';
+                        container.style.borderRadius = '4px';
+                        container.style.color = 'white';
+                        container.style.overflow = 'hidden';
+                        container.style.textOverflow = 'ellipsis';
+                        container.style.whiteSpace = 'pre-wrap'; // permite saltos de línea si hay espacios
+                        container.style.wordBreak = 'break-word'; // fuerza corte de palabra si es necesario
+                        container.style.display = 'flex';
+                        container.style.flexDirection = 'column';
+                        container.style.justifyContent = 'center';
+                        container.style.width = '100%';
+
+                        const linea1 = document.createElement('div');
+                        linea1.style.fontWeight = 'bold';
+                        linea1.style.fontSize = 'small';
+
+                        const linea2 = document.createElement('div');
+                        linea2.style.fontSize = 'x-small';
+
+                        if (esMedico === 'SI') {
+                            const link = document.createElement('a');
+                            link.href = 'http://192.168.1.26/mangua_med/consulta_paciente.aspx?P=' + idPaciente;
+                            link.textContent = title;
+                            link.style.color = 'white';
+                            link.style.textDecoration = 'underline';
+                            link.target = '_blank';
+                            linea1.appendChild(link);
+                        } else {
+                            linea1.innerText = title;
+                        }
+
+                        linea2.innerText = nombreMedico;
+                        container.appendChild(linea1);
+                        //container.appendChild(linea2);
+
+                        return { domNodes: [container] };
+
+                    } else if (arg.view.type === 'dayGridMonth') {
+                        // Crear un contenedor para la fila clickeable
+                        const rowContainer = document.createElement('div');
+                        rowContainer.style.cursor = 'pointer'; // Hace que toda la fila sea clickeable
+                        rowContainer.style.display = 'flex';
+                        rowContainer.style.flexDirection = 'column';
+                        //rowContainer.style.justifyContent = 'center';
+                        //rowContainer.style.alignItems = 'center';
+                        //rowContainer.style.padding = '5px';
+
+                        // Aquí, `arg.event.title` representa el total de citas por día
+                        const span = document.createElement('span');
+                        span.innerText = `Citas: ${arg.event.title}`;  // Usamos title que es el total de citas
+
+                        // Agregar la cantidad de citas al contenedor
+                        // span.style.fontSize = 'x-small';
+                        // span.style.color = 'black'; // Color del texto
+                        // span.style.marginTop = '5px'; // Agregar algo de espacio
+
+                        // Agregar el span al contenedor de la fila
+                        rowContainer.appendChild(span);
+
+                        // Manejar el clic en toda la fila
+                        rowContainer.addEventListener('click', function() {
+                            calendar.changeView('resourceTimeGridDay', arg.event.start); // Cambiar a la vista del día
+                        });
+
+                        return { domNodes: [rowContainer] };
+                    }
+                    return;
+                }
+            });
+
+            calendar.on('datesSet', function (arg) {
+                console.log("Vista activa:", arg.view.type); // Agrega esta línea temporal
+                vistaActiva = arg.view.type;
+
+                if (vistaActiva === 'resourceTimeGridDay') {
+                    calendar.refetchResources();
+                }
+
+                calendar.refetchEvents();
+            });
+
+            calendar.render();
+
+            const idGuardado = localStorage.getItem('idMedicoSeleccionado');
+            if (idGuardado !== null && $('#filtroMedico').length) {
+                $('#filtroMedico').val(idGuardado);
+            }
+
+        });
+
+        // Crear cita
+        $('#formCrearCita').submit(function (e) {
+            const fechaSeleccionada = new Date($('#fechaInput').val());
+            const hoy = new Date();
+            hoy.setHours(0, 0, 0, 0);
+
+            if (fechaSeleccionada < hoy) {
+                alert('No se pueden crear citas en fechas pasadas.');
+                e.preventDefault();
+                return;
+            }
+
+            e.preventDefault();
+
+            var formData = $(this).serialize();
+
+            $.ajax({
+                url: '@Url.Action("CrearCita", "Citas")',
+                type: 'POST',
+                data: formData,
+                success: function () {
+                    $('#crearCitaModal').modal('hide');
+                    calendar.refetchEvents();
+                    alert('Cita creada con éxito');
+                },
+                error: function () {
+                    alert('Ocurrió un error al crear la cita');
+                }
+            });
+        });
+
+        // Cargar horarios disponibles
+        $('#formCrearCita input[name="Fecha"]').on('change', function () {
+            const fechaSeleccionada = $(this).val();
+            if (!fechaSeleccionada) return;
+
+            $.ajax({
+                url: '@Url.Action("HorariosDisponibles", "Citas")',
+                type: 'GET',
+                data: { fecha: fechaSeleccionada },
+                success: function (data) {
+                    const horarioSelect = $('#horarioSelect');
+                    horarioSelect.empty();
+
+                    if (data.length === 0) {
+                        horarioSelect.append('<option value="">No hay horarios disponibles</option>');
+                    } else {
+                        horarioSelect.append('<option value="">Seleccione un horario</option>');
+                        data.forEach(function (horario) {
+                            const texto = `${horario.horaInicio} - ${horario.horaFin}`;
+                            horarioSelect.append(`<option value="${horario.id}">${texto}</option>`);
+                        });
+                    }
+                },
+                error: function () {
+                    alert('Error al cargar los horarios disponibles');
+                }
+            });
+        });
+
+        function obtenerColorHex(nombreColor) {
+            const mapaColores = {
+                azul: '#007bff',
+                anaranjado: '#fd7e14',
+                morado: '#6f42c1',
+                verde: '#28a745',
+                corinto: '#800000',
+                rosado: '#e83e8c',
+                rojo: '#dc3545',
+                amarillo: '#ffc107',
+                negro: '#343a40',
+                cafe: '#8B4513',
+                violeta: '#8A2BE2'
+            };
+
+            if (!nombreColor || typeof nombreColor !== 'string') {
+                return '#6c757d';
+            }
+
+            return mapaColores[nombreColor.toLowerCase()] || '#6c757d';
+        }
+
+        $('#filtroMedico').on('change', function () {
+            const idMedico = $(this).val();
+            localStorage.setItem('idMedicoSeleccionado', idMedico); // <--- guarda la selección
+            // Proteger llamada a refetchResources
+            if (typeof calendar.refetchResources === "function") {
+                calendar.refetchResources();
+            }
+            calendar.refetchEvents();
+        });
+    </script>
+}
+

@@ -1,0 +1,19 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.MedicoDescanso
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white bg-info">
+            <h5 class="mb-0"><i class="fas fa-eye me-2"></i> Detalle del Descanso</h5>
+        </div>
+        <div class="card-body">
+            <dl class="row">
+                <dt class="col-sm-3">Médico</dt>
+                <dd class="col-sm-9">@Model.Medico?.Nombre</dd>
+
+                <dt class="col-sm-3">Horario Descanso</dt>
+                <dd class="col-sm-9">@Model.Horario?.HoraIni - @Model.Horario?.HoraFn</dd>
+            </dl>
+            <a asp-action="Index" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,62 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.BloqueoSubBloqueGlobal
+
+@{
+    ViewData["Title"] = "Editar Bloqueo de Sub-Bloque";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="fas fa-ban me-2"></i> Editar Bloqueo de Sub-Bloque</h5>
+        </div>
+        <div class="card-body">
+            <form asp-action="Edit" method="post">
+                <input type="hidden" asp-for="IdBloqueo" />
+
+                <div class="mb-3">
+                    <label asp-for="Fecha" class="form-label">Fecha</label>
+                    <input asp-for="Fecha" class="form-control" type="date" required />
+                    <span asp-validation-for="Fecha" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Bloqueo por Sub-Bloque</label>
+                    <select asp-for="IdHorario" class="form-select" asp-items="@(ViewData["Horarios"] as List<SelectListItem>)">
+                        <option value="">-- Seleccione --</option>
+                    </select>
+                    <span asp-validation-for="IdHorario" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">O Bloqueo por Rango de Horas</label>
+                    <div class="row">
+                        <div class="col">
+                            <input asp-for="HoraInicio" class="form-control" type="time" placeholder="Hora Inicio" />
+                            <span asp-validation-for="HoraInicio" class="text-danger"></span>
+                        </div>
+                        <div class="col">
+                            <input asp-for="HoraFin" class="form-control" type="time" placeholder="Hora Fin" />
+                            <span asp-validation-for="HoraFin" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <small class="text-muted">Si se selecciona rango, se ignorará el sub-bloque individual.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Motivo" class="form-label">Motivo</label>
+                    <input asp-for="Motivo" class="form-control" maxlength="250" />
+                    <span asp-validation-for="Motivo" class="text-danger"></span>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                    <a asp-action="Index" class="btn btn-secondary me-2">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

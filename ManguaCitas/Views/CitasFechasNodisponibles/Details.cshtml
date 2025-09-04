@@ -1,0 +1,38 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.CitasFechasNodisponible
+
+@{
+    ViewData["Title"] = "Detalles de la Fecha No Disponible";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-eye me-2"></i> Detalles de la Fecha No Disponible</h5>
+        </div>
+
+        <div class="card-body">
+            <dl class="row">
+                <dt class="col-sm-4">Descripción</dt>
+                <dd class="col-sm-8">@Model.Descripcion</dd>
+
+                <dt class="col-sm-4">Fecha No Disponible</dt>
+                <dd class="col-sm-8">@Model.FechaNoDisponible?.ToString("dd/MM/yyyy")</dd>
+
+                <dt class="col-sm-4">Usuario que registró</dt>
+                <dd class="col-sm-8">@Model.UsuarioCrea</dd>
+
+                <dt class="col-sm-4">Fecha de Registro</dt>
+                <dd class="col-sm-8">@Model.FechaCrea?.ToString("dd/MM/yyyy HH:mm")</dd>
+            </dl>
+        </div>
+
+        <div class="card-footer text-end">
+            <a asp-action="Edit" asp-route-id="@Model.IdCitaNoDisponible" class="btn btn-warning me-2">
+                <i class="fas fa-edit"></i> Editar
+            </a>
+            <a asp-action="Index" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Volver a la lista
+            </a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,59 @@
+﻿@model IEnumerable<ManguaCitas.Models.TrabajoSocial.MedicoDescanso>
+
+<!-- Vista: Index.cshtml -->
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white d-flex justify-content-between align-items-center" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-user-clock me-2"></i> Descansos de Médicos</h5>
+            <a asp-action="Create" class="btn btn-success btn-sm">
+                <i class="fas fa-plus-circle"></i> Nuevo Descanso
+            </a>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-bordered table-hover table-sm text-center">
+                <thead class="table-primary">
+                    <tr>
+                        <th>Médico</th>
+                        <th>Horario Descanso</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.Medico?.Nombre</td>
+                            <td>@item.Horario?.HoraIni - @item.Horario?.HoraFn</td>
+                            <td>
+                                <a asp-action="Delete" asp-route-idMedico="@item.IdMedico" asp-route-idBloqueH="@item.IdBloqueH" class="btn btn-danger btn-sm">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const tipo = '@TempData["SwalTipo"]';
+            const titulo = '@TempData["SwalTitulo"]';
+            const mensaje = '@TempData["SwalMensaje"]';
+
+            if (tipo && titulo && mensaje) {
+                Swal.fire({
+                    icon: tipo,
+                    title: titulo,
+                    text: mensaje,
+                    confirmButtonColor: '#606eb2'
+                });
+            }
+        });
+    </script>
+}
+

@@ -1,0 +1,63 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.Medico
+
+@{
+    ViewData["Title"] = "Detalles del Médico";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-user-md"></i> Detalles del Médico
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <h4>Información del Médico</h4>
+        <hr />
+        <dl class="row">
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.Nombre)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.Nombre)
+            </dd>
+
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.NombreCorto)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.NombreCorto)
+            </dd>
+
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.ColorCohorte)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.ColorCohorte)
+            </dd>
+
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.FechaCrea)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.FechaCrea)
+            </dd>
+
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.EstatusMedico)
+            </dt>
+            <dd class="col-sm-10">
+                @(Model.EstatusMedico ? "Activo" : "Inactivo")
+            </dd>
+        </dl>
+    </div>
+
+    <div class="card-footer text-end" style="background-color: #e9ecef;">
+        <a asp-action="Edit" asp-route-id="@Model?.IdMedico" class="btn btn-primary" style="border-radius: 5px;">
+            <i class="fas fa-edit"></i> Editar
+        </a> |
+        <a asp-action="Index" class="btn btn-secondary" style="border-radius: 5px;">
+            <i class="fas fa-arrow-left"></i> Volver a la lista
+        </a>
+    </div>
+</div>

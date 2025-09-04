@@ -1,0 +1,92 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.MedicoAusencia
+
+@{
+    ViewData["Title"] = "Editar Ausencia de Médico";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title"><i class="fas fa-calendar-edit"></i> Editar Ausencia</h3>
+    </div>
+    <div class="card-body">
+        <form asp-action="Edit">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="IdAusenciaMedico" />
+
+            <div class="row">
+                <!-- Campo Médico -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label asp-for="IdMedico" class="control-label">Médico</label>
+                        <select asp-for="IdMedico" class="form-control" asp-items="ViewBag.Medicos">
+                            <option value="">Seleccione un Médico</option>
+                        </select>
+                        <span asp-validation-for="IdMedico" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <!-- Tipo de Ausencia -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label asp-for="TipoAusencia" class="control-label">Tipo de Ausencia</label>
+                        <input asp-for="TipoAusencia" class="form-control" />
+                        <span asp-validation-for="TipoAusencia" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                </div>
+
+                <!-- Fecha de Inicio -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label asp-for="FechaInicio" class="control-label">Fecha de Inicio</label>
+                        <input asp-for="FechaInicio" class="form-control" type="date" />
+                        <span asp-validation-for="FechaInicio" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <!-- Fecha de Fin -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label asp-for="FechaFin" class="control-label">Fecha de Fin</label>
+                        <input asp-for="FechaFin" class="form-control" type="date" />
+                        <span asp-validation-for="FechaFin" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <!-- Descripción -->
+                <div class="col-12">
+                    <div class="form-group">
+                        <label asp-for="Descripcion" class="control-label">Descripción</label>
+                        <input asp-for="Descripcion" class="form-control" />
+                        <span asp-validation-for="Descripcion" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <!-- Estado -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label asp-for="Estado" class="control-label">Estado</label>
+                        <input asp-for="Estado" class="form-control" />
+                        <span asp-validation-for="Estado" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <input type="submit" value="Guardar" class="btn btn-primary" />
+            </div>
+        </form>
+    </div>
+</div>
+
+<div>
+    <a class="btn btn-secondary" asp-action="Index">Volver al Listado</a>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

@@ -1,0 +1,33 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.ParametrosConfiguracion
+@{
+    ViewData["Title"] = "Editar Parámetro";
+}
+<div class="card card-primary">
+    <div class="card-header">
+        <h5><i class="fas fa-edit me-2"></i> Editar Parámetro</h5>
+    </div>
+    <form asp-action="Edit">
+        <div class="card-body">
+            <div class="mb-3">
+                <label asp-for="NombreParametro" class="form-label"></label>
+                <input asp-for="NombreParametro" class="form-control" readonly />
+            </div>
+            <div class="mb-3">
+                <label asp-for="ValorParametro" class="form-label"></label>
+                <input asp-for="ValorParametro" class="form-control" />
+                <span asp-validation-for="ValorParametro" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-success">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+            <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

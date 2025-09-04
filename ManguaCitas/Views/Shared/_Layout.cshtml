@@ -1,0 +1,191 @@
+﻿@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - ManguaCitas</title>
+    <base href="~/" />
+    <link rel="icon" type="image/x-icon" href="@Url.Content("~/logo2.ico")">
+
+    <!-- Font Awesome -->
+    <link href="@Url.Content("~/lib/font-awesome/css/all.css")" rel="stylesheet" />
+    <link href="@Url.Content("~/lib/font-awesome/css/all.min.css")" rel="stylesheet" />
+    <!-- AdminLTE -->
+    <link rel="stylesheet" href="@Url.Content("~/lib/admin-lte/css/adminlte.min.css")" />
+    <!-- Bootstrap -->
+    <link rel="stylesheet" href="@Url.Content("~/lib/bootstrap/dist/css/bootstrap.min.css")" />
+
+    <!-- Site -->
+    <link rel="stylesheet" href="@Url.Content("~/css/site.css")" />
+
+    <!-- Head (CSS) -->
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+
+    <!-- Body (JS) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="hold-transition sidebar-mini layout-fixed" data-basepath="@Context.Request.PathBase">
+    <div class="wrapper">
+
+        <!-- Navbar -->
+        <nav class="main-header navbar navbar-expand navbar-dark" style="background-color: #606eb2;">
+            <!-- Left navbar links -->
+            <ul class="navbar-nav">
+                <li class="nav-item">
+                    <a class="nav-link" data-widget="pushmenu" href="#" role="button">
+                        <i class="fas fa-bars"></i>
+                    </a>
+                </li>
+            </ul>
+
+            <!-- Right navbar links -->
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item dropdown">
+                    <a class="nav-link" data-bs-toggle="dropdown" href="#" role="button">
+                        <i class="fas fa-user-circle me-1"></i>
+                        @User.Identity?.Name
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <a class="dropdown-item" asp-controller="Cuenta" asp-action="Logout">
+                                <i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+
+        <aside class="main-sidebar sidebar-dark-primary elevation-4">
+            <a asp-controller="Home" asp-action="Index" class="brand-link">
+                <span class="brand-text font-weight-light">ManguaCitas</span>
+            </a>
+            <div class="sidebar">
+                @await Component.InvokeAsync("SidebarMenu")
+            </div>
+        </aside>
+
+        <!-- Content Wrapper -->
+        <div class="content-wrapper">
+            <section class="content px-3">
+                @RenderBody()
+            </section>
+        </div>
+
+        <!-- Footer -->
+        <footer class="main-footer">
+            <div class="float-right d-none d-sm-inline">
+                Entorno: @Env.EnvironmentName
+            </div>
+            <strong>&copy; 2025 - ManguaCitas</strong>
+        </footer>
+
+    </div>
+
+    <!-- Scripts -->
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Bootstrap -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    @* JS en orden correcto *@
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar-scheduler/index.global.min.js'></script>
+
+    <!-- AdminLTE y sitio -->
+    <script src="~/lib/admin-lte/js/adminlte.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+
+    @await RenderSectionAsync("Scripts", required: false)
+    <style>
+        .card-capacidad-baja,
+        .card-capacidad-media,
+        .card-capacidad-alta {
+            background-color: transparent !important; /* Primero limpiamos */
+            background-image: none !important;
+            backdrop-filter: none !important;
+            opacity: 1 !important;
+            border-width: 2px !important;
+            border-style: solid !important;
+            border-radius: 0.5rem !important;
+        }
+
+        .card-capacidad-baja {
+            background-color: #e0f2fe !important; /* Azul claro */
+            border-color: #90cdf4 !important;
+        }
+
+        .card-capacidad-media {
+            background-color: #fff9db !important; /* Amarillo suave */
+            border-color: #ffe69c !important;
+        }
+
+        .card-capacidad-alta {
+            background-color: #fde2e4 !important; /* Rosado claro */
+            border-color: #f5c2c7 !important;
+        }
+
+        .card-hover:hover {
+            transform: translateY(-6px) !important;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2) !important;
+        }
+
+        /* Botón mejorado */
+        .btn-asignar {
+            background-color: #606eb2 !important;
+            border: none;
+        }
+
+            .btn-asignar:hover {
+                background-color: #3f3977 !important;
+            }
+        
+        /* ===== Submenú con panel de fondo — mayor contraste ===== */
+
+        /* Panel del submenú cuando el grupo está abierto */
+        .sidebar-dark-primary .nav-sidebar .nav-item.has-treeview.menu-open > .nav-treeview {
+            /* Aumenta la opacidad para que se note más el bloque */
+            background: rgba(96, 110, 178, 0.36); /* antes era ~0.06–0.10 */
+            /* Si aún lo ves tenue, sube a 0.30 o 0.34 */
+            border-left: 4px solid #606eb2; /* acento institucional */
+            border: 1px solid #f5f6fa;
+            border-radius: 10px;
+            margin: 6px 10px 10px 14px;
+            padding: 10px 8px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.18); /* separación del fondo */
+        }
+
+        /* Resaltar el padre cuando está abierto (un poco más intenso) */
+        .sidebar-dark-primary .nav-item.has-treeview.menu-open > .nav-link {
+            background: rgba(96, 110, 178, 0.35);
+            border-radius: 8px;
+        }
+
+        /* Sub-opciones dentro del panel */
+        .sidebar-dark-primary .nav-treeview .nav-link {
+            color: #e8ecf3; /* texto más claro */
+            border-radius: 8px;
+            margin: 3px 4px;
+        }
+
+            .sidebar-dark-primary .nav-treeview .nav-link:hover {
+                background: rgba(255, 255, 255, 0.12);
+                color: #ffffff;
+            }
+
+            .sidebar-dark-primary .nav-treeview .nav-link.active {
+                background: #606eb2; /* activo con tu color institucional */
+                color: #ffffff;
+            }
+
+        /* Línea separadora sutil opcional entre ítems del submenú */
+        .sidebar-dark-primary .nav-treeview .nav-item + .nav-item .nav-link {
+            border-top: 1px solid rgba(255,255,255,0.06);
+        }
+
+
+    </style>
+</body>
+</html>

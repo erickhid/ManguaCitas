@@ -1,0 +1,2661 @@
+﻿@{
+    ViewData["Title"] = "Agendar Cita";
+}
+
+<style>
+    .seccion-titulo {
+        font-weight: bold;
+        color: #3f3977;
+    }
+
+    .seccion-hr {
+        height: 3px;
+        border: none;
+        background-color: #606eb2;
+        opacity: 0.2;
+    }
+</style>
+
+<div class="container mt-4">
+    <h2>Agendar Cita</h2>
+
+    <!-- Buscar por NHC -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3" style="max-width: 520px;">
+        <input type="text" id="nhcInput" class="form-control form-control-sm" placeholder="Ingrese NHC del paciente" style="width: 240px;" />
+        <button class="btn btn-primary btn-sm" id="buscarBtn">Buscar</button>
+        <button id="btnLimpiar" type="button" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-eraser me-1"></i> Limpiar
+        </button>
+    </div>
+    
+    <!-- Datos del paciente -->
+    <div id="datosPaciente" class="card shadow mt-3" style="display: none;">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-user me-2"></i> Datos del Paciente</h5>
+        </div>
+        <div class="card-body">
+            <div class="row mb-2">
+                <div class="col-sm-4" id="idpaciente" style="display: none;"></div>
+
+                <div class="col-sm-2 fw-bold">NHC:</div>
+                <div class="col-sm-4" id="nhcPaciente"></div>
+
+                <div class="col-sm-2 fw-bold">Nombre:</div>
+                <div class="col-sm-4" id="nombrePaciente"></div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-2 fw-bold">Fecha de Nacimiento:</div>
+                <div class="col-sm-4" id="fechaNacimiento"></div>
+
+                <div class="col-sm-2 fw-bold">Edad:</div>
+                <div class="col-sm-4" id="edadPaciente"></div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-2 fw-bold">DPI:</div>
+                <div class="col-sm-4" id="dpiPaciente"></div>
+
+                <div class="col-sm-2 fw-bold">Teléfono:</div>
+                <div class="col-sm-4" id="telefonoPaciente"></div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-2 fw-bold">Entregó DPI:</div>
+                <div class="col-sm-4" id="entregoDpiPaciente"></div>
+
+                <div class="col-sm-2 fw-bold">Médico Asignado:</div>
+                <div class="col-sm-4" id="medicoAsignadoPaciente"></div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-2 fw-bold">Dirección:</div>
+                <div class="col-sm-10" id="direccionPaciente"></div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-2 fw-bold">Observaciones:</div>
+                <div class="col-sm-10" id="observacionesPaciente"></div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEditarPaciente" id="btnEditarPaciente">
+                    <i class="fas fa-edit me-1"></i> Editar datos
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-3 mt-3" id="cohorteContainer" style="display: none;">
+        <label for="cohorteSelect" class="form-label">Seleccione una cohorte/especialidad</label>
+        <select id="cohorteSelect" class="form-select form-select-sm" style="width: 350px;"></select>
+    </div>
+
+    <div id="datosCita" class="mb-3" style="display: none;">
+        <div class="row mb-2">
+            <div class="col-sm-2 fw-bold">Médico Cohorte:</div>
+            <div class="col-sm-4" id="medicoCohortePaciente"></div>
+
+            <div class="col-sm-2 fw-bold">Médico de la cita:</div>
+            <div class="col-sm-4">
+                <select id="medicoSelect" class="form-select form-select-sm" style="width: 350px;"></select>
+            </div>
+        </div>
+        @* <div class="mb-3">
+            <label for="medicoSelect" class="form-label">Médico asignado o disponible</label>
+            <select id="medicoSelect" class="form-select form-select-sm" style="width: 350px;"></select>
+        </div> *@
+
+        <div class="mb-3">
+            <label for="fechaCita" class="form-label">Seleccione una fecha</label>
+            <input type="date" id="fechaCita" class="form-control form-control-sm" min="@DateTime.Today.ToString("yyyy-MM-dd")" style="width: 150px;" />
+        </div>       
+
+        <div class="d-flex gap-2 mb-3">
+            <button class="btn btn-success" id="btnNuevaCita">
+                <i class="fas fa-plus-circle"></i> Nueva cita
+            </button>
+
+            <button class="btn btn-primary" id="btnVerSemanalMedico">
+                <i class="fas fa-calendar-week"></i> Ver disponibilidad semanal
+            </button>
+
+            <button class="btn btn-primary" id="btnVerDisponibilidadTodos">
+                <i class="fas fa-users"></i> Ver disponibilidad de todos los médicos
+            </button>
+
+            <button id="btnVerHorariosMedicos" class="btn btn-primary">
+                <i class="fas fa-book-medical"></i> Ver horarios por médicos
+            </button>
+
+            <button class="btn btn-info" id="btnRecargarCitas">
+                <i class="fas fa-history"></i> Ver citas existentes
+            </button>
+        </div>
+
+        <div id="citaExistenteCard" class="card card-info" style="display: none;">
+            <div class="card-header">
+                <h3 class="card-title">Cita existente</h3>
+                <div class="card-tools">
+                    <button type="button" class="btn btn-tool" data-card-widget="collapse">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <table class="table table-bordered">
+                    <tbody>
+                        <tr>
+                            <td id="tdIdCita" style="display: none;"></td>
+                            <th style="width: 30%;">Fecha</th>
+                            <td id="tdFechaCita"></td>
+                        </tr>
+                        <tr>
+                            <th>Hora</th>
+                            <td id="tdHoraCita"></td>
+                        </tr>
+                        <tr>
+                            <th>Médico</th>
+                            <td id="tdIDMedicoCita" style="display: none;"></td>
+                            <td id="tdMedicoCita"></td>
+                        </tr>
+                    </tbody>
+                </table>
+                @* <div class="mt-3 text-right">
+                    <button class="btn btn-primary" id="btnModificarCita">
+                        <i class="fas fa-edit"></i> Modificar
+                    </button>
+                </div> *@
+            </div>
+        </div>
+
+
+        <div id="procesandoHorarios" class="alert alert-info text-center" style="display:none;">
+            Procesando horarios, por favor espere...
+        </div>
+        <div id="tablaHorarios" style="display: none;">
+            <div class="d-flex justify-content-between align-items-end mb-2">
+                <h5 id="tituloHorarios" class="mb-0">Disponibilidad</h5>
+                <div id="metaHorariosTodos" class="text-muted small"></div>
+            </div>
+            <div id="horariosContainer" class="table-responsive"></div>
+        </div>
+
+        <div id="contenedorHorariosMedicos" class="mt-3"></div>
+    </div>
+</div>
+
+@******************************* Inicia el Modal de Edicion de datos **************************************@
+<div class="modal fade" id="modalEditarPaciente" tabindex="-1" aria-labelledby="modalEditarPacienteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0">
+            <div class="modal-header" style="background-color: #606eb2; color: white;">
+                <h5 class="modal-title" id="modalEditarPacienteLabel">
+                    <i class="fas fa-user-edit me-2"></i> Editar Datos del Paciente
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-white">
+                <form id="formEditarPaciente">
+                    <input type="hidden" id="IdPaciente" name="IdPaciente" />
+
+                    <!-- Datos generales -->
+                    <h6 class="seccion-titulo mt-2"><i class="fas fa-id-card-alt me-1"></i> Datos generales</h6>
+                    <hr class="seccion-hr" />
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="NHC" class="form-label">NHC</label>
+                            <input type="text" class="form-control" id="NHC" name="NHC" readonly />
+                        </div>
+                        <div class="col-md-6 d-flex align-items-center">
+                            <div class="form-check mt-4">
+                                <input class="form-check-input" type="checkbox" id="EntregoDPI" name="EntregoDPI" />
+                                <label class="form-check-label" for="EntregoDPI">¿Entregó DPI?</label>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label for="Observaciones" class="form-label">Observaciones</label>
+                            <textarea class="form-control" id="Observaciones" name="Observaciones" rows="2"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Dirección -->
+                    <h6 class="seccion-titulo mt-4"><i class="fas fa-map-marker-alt me-1"></i> Dirección</h6>
+                    <hr class="seccion-hr" />
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label for="IdPais" class="form-label">País</label>
+                            <select id="IdPais" name="IdPais" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="IdDepartamento" class="form-label">Departamento</label>
+                            <select id="IdDepartamento" name="IdDepartamento" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="IdMunicipio" class="form-label">Municipio</label>
+                            <select id="IdMunicipio" name="IdMunicipio" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="IdZona" class="form-label">Zona</label>
+                            <select id="IdZona" name="IdZona" class="form-select"></select>
+                        </div>
+                        <div class="col-md-8 mb-3">
+                            <label for="Direccion" class="form-label">Dirección</label>
+                            <input type="text" class="form-control" id="Direccion" name="Direccion" />
+                        </div>
+                    </div>
+
+                    <!-- Teléfonos -->
+                    <h6 class="seccion-titulo mt-4"><i class="fas fa-phone me-1"></i> Teléfonos de contacto</h6>
+                    <hr class="seccion-hr" />
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Teléfono 1</label>
+                            <input type="text" class="form-control" id="Telefono1" name="Telefono1" />
+                            <select class="form-select mt-1" id="PerteneceTelefono1" name="PerteneceTelefono1">
+                                <option value="">Seleccione relación</option>
+                            </select>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="ConoceTXTelefono1" name="ConoceTXTelefono1" />
+                                <label class="form-check-label" for="ConoceTXTelefono1">¿Conoce su diagnóstico?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Teléfono 2</label>
+                            <input type="text" class="form-control" id="Telefono2" name="Telefono2" />
+                            <select class="form-select mt-1" id="PerteneceTelefono2" name="PerteneceTelefono2">
+                                <option value="">Seleccione relación</option>
+                            </select>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="ConoceTXTelefono2" name="ConoceTXTelefono2" />
+                                <label class="form-check-label" for="ConoceTXTelefono2">¿Conoce su diagnóstico?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Teléfono 3</label>
+                            <input type="text" class="form-control" id="Telefono3" name="Telefono3" />
+                            <select class="form-select mt-1" id="PerteneceTelefono3" name="PerteneceTelefono3">
+                                <option value="">Seleccione relación</option>
+                            </select>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="ConoceTXTelefono3" name="ConoceTXTelefono3" />
+                                <label class="form-check-label" for="ConoceTXTelefono3">¿Conoce su diagnóstico?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Teléfono 4</label>
+                            <input type="text" class="form-control" id="Telefono4" name="Telefono4" />
+                            <select class="form-select mt-1" id="PerteneceTelefono4" name="PerteneceTelefono4">
+                                <option value="">Seleccione relación</option>
+                            </select>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="ConoceTXTelefono4" name="ConoceTXTelefono4" />
+                                <label class="form-check-label" for="ConoceTXTelefono4">¿Conoce su diagnóstico?</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light border-top">
+                <button type="button" class="btn text-white" style="background-color: #606eb2;" onclick="guardarDatosPaciente()">
+                    <i class="fas fa-save me-1"></i> Guardar cambios
+                </button>
+                <button type="button" id="btnCerrarModal" class="btn btn-outline-secondary" onclick="cerrarModalEditarPaciente()">
+                    <i class="fas fa-times-circle me-1"></i> Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+@******************************* Finaliza el Modal de Edicion de datos **************************************@
+
+@section Scripts {
+    <script>
+        if (typeof window.__vistaHorarios === 'undefined') window.__vistaHorarios = null;
+        // 'uno-medico' | 'todos-semanal' | 'todos-dia'
+        if (typeof window.__preferirFechaInput === 'undefined') window.__preferirFechaInput = false;
+
+        function esFechaValida(fecha) {
+            const fechaHoy = new Date();
+            fechaHoy.setHours(0,0,0,0);
+            const fechaCita = new Date(fecha.replace(/-/g, '/'));
+            return fechaCita >= fechaHoy;
+        }
+
+        async function confirmarAgendarCita(fecha, hora, nombreMedico, tipo) {
+            // Construir HTML según el tipo
+            let html = `<b>Fecha:</b> ${fecha}<br><b>Hora:</b> ${hora}`;
+            if (tipo === "T") {
+                html += `<br><b>Médico:</b> ${nombreMedico}`;
+            }
+
+            const confirmacion = await Swal.fire({
+                title: '¿Desea agendar esta cita?',
+                html: html,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#606eb2',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, agendar',
+                cancelButtonText: 'Cancelar'
+            });
+
+            return confirmacion.isConfirmed;
+        }
+
+        function obtenerNombreMedico(idMedicoParam, jsonMedicos) {
+            if (!jsonMedicos) {
+                console.warn("No se recibió JSON de médicos");
+                return "Médico asignado";
+            }
+
+            // Parsear JSON del atributo data-json-medicos
+            let mapaMedicos;
+            try {
+                mapaMedicos = JSON.parse(jsonMedicos);
+                //console.log("mapaMedicos: ", mapaMedicos);
+            } catch (e) {
+                console.error("Error al parsear JSON de médicos:", e);
+                return "Médico asignado";
+            }
+
+            // Buscar nombre directamente por ID
+            const nombre = mapaMedicos[idMedicoParam] || mapaMedicos[String(idMedicoParam)];
+            //console.log("Buscando ID:", idMedicoParam, "Nombre encontrado:", nombre);
+
+            return nombre || "Médico asignado";
+        }
+
+        const basePath = document.body.dataset.basepath;
+        const apiBase = `${basePath}/api/CitasApi`;
+
+        const btnNuevaCita = document.getElementById("btnNuevaCita");
+        const citaCard = document.getElementById("citaExistenteCard");
+
+        const tdIdCita = document.getElementById("tdIdCita");
+        const tdFechaCita = document.getElementById("tdFechaCita");
+        const tdHoraCita = document.getElementById("tdHoraCita");
+        const tdIDMedicoCita = document.getElementById("tdIDMedicoCita");
+        const tdMedicoCita = document.getElementById("tdMedicoCita");
+
+        const medicoSelect = document.getElementById("medicoSelect");
+        const fechaCitaInput = document.getElementById("fechaCita");
+        //const idpaciente = document.getElementById("idpaciente");
+        let fechaBase;
+        
+        btnNuevaCita.addEventListener("click", async function () {
+            // 1. Borrar contenido
+            tdIdCita.innerHTML = "";
+            tdFechaCita.innerHTML = "";
+            tdHoraCita.innerHTML = "";
+            tdIDMedicoCita.innerHTML = "";
+            tdMedicoCita.innerHTML = "";
+
+            // 2. Ocultar la tarjeta
+            citaCard.style.display = "none";
+
+            // 3. Validar y cargar horarios si aplica
+            let fecha = fechaCitaInput.value;
+            let idMedico = medicoSelect.value;
+            if (!validarSeleccionMedicoYFecha(fecha, idMedico)) return;
+
+            // Ocultamos la tabla de HorariosPorMedicoDia si ya existía
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "none";
+
+            //cargarHorariosDesde(fecha, idMedico);
+            await refrescarVistaActual(fecha);
+        });
+
+        document.getElementById("btnVerSemanalMedico").addEventListener("click", async () => {
+            const fecha = document.getElementById("fechaCita").value;
+            const idMedico = document.getElementById("medicoSelect").value;
+
+            if (!validarSeleccionMedicoYFecha(fecha, idMedico)) return;
+
+            // Oculta la vista de “todos por día” si estuviera activa
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "none";
+
+            // Muestra el wrapper de la tabla semanal
+            const tabla = document.getElementById("tablaHorarios");
+            if (tabla) {
+            tabla.style.display = "block";
+            tabla.removeAttribute('data-view');
+            }
+            const horariosContainer = document.getElementById("horariosContainer");
+            if (horariosContainer) horariosContainer.style.display = "block";
+
+            // Marca la vista activa y pinta el título correcto
+            window.__vistaHorarios = 'uno-medico';
+            window.__modoVerMedicosActivo = false; // por si venías de “ver horarios por médicos”
+            setTituloHorarios('uno-medico');
+
+            // Refresca la grilla semanal del médico
+            await refrescarVistaActual(fecha);
+        });
+
+        document.getElementById("btnRecargarCitas").addEventListener("click", recargarCitasExistentes);
+
+        async function recargarCitasExistentes() {
+            const idPaciente = (document.getElementById("idpaciente")?.textContent || "").trim();
+            const idEspecialidad = document.getElementById("cohorteSelect")?.value;
+
+            if (!idPaciente) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Paciente no seleccionado',
+                    text: 'Busque un paciente primero.',
+                    confirmButtonColor: '#606eb2'
+                });
+                return;
+            }
+            if (!idEspecialidad) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Especialidad no seleccionada',
+                    text: 'Seleccione una especialidad/cohorte para continuar.',
+                    confirmButtonColor: '#606eb2'
+                });
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
+                if (!resp.ok) throw new Error(await resp.text());
+                const data = await resp.json();
+
+                // Toma arreglo de citas (ya configuraste el backend para devolver futuras);
+                // por seguridad, filtramos futuras en el cliente también.
+                const citas = Array.isArray(data.citas) ? data.citas : (data.cita ? [data.cita] : []);
+                const hoy = new Date(); hoy.setHours(0,0,0,0);
+
+                const futuras = citas
+                    .filter(c => {
+                    const d = new Date(String(c.fecha).replace(/-/g, '/'));
+                    d.setHours(0,0,0,0);
+                    return d >= hoy;
+                    })
+                    .sort((a,b) => String(a.fecha).localeCompare(String(b.fecha)));
+
+                if (futuras.length === 0) {
+                    document.getElementById("citaExistenteCard").style.display = "none";
+                    await Swal.fire({
+                        icon: 'info',
+                        title: 'Sin citas próximas',
+                        text: 'No hay citas futuras en esta especialidad.',
+                        confirmButtonColor: '#606eb2'
+                    });
+                    return;
+                }
+
+                // Carga en memoria global y pinta la tarjeta (1 registro por página)
+                window.__citasCohorte = futuras;
+                window.__citaIndex = 0;
+
+                // Sincroniza fecha y médico con la primera cita (no refrescamos tablas para no alterar la vista actual)
+                const foco = futuras[0];
+                const inputFecha = document.getElementById("fechaCita");
+                if (inputFecha) inputFecha.value = foco.fecha;
+                if (typeof setMedicoFocoDesdeCita === 'function') setMedicoFocoDesdeCita(foco);
+
+                // Pinta y muestra la tarjeta
+                renderCitaEnTarjeta();                 // tu función existente que actualiza tdIdCita/tdFecha/tdHora/tdMedico
+                if (typeof updateCitaPagerUI === 'function') updateCitaPagerUI(); // actualiza 1/2 y habilita/deshabilita botones
+                document.getElementById("citaExistenteCard").style.display = "block";
+
+                // 👉 Si quieres que además se refresquen las tablas con esa fecha, descomenta:
+                window.__preferirFechaInput = true;
+                await refrescarVistaActual(foco.fecha);
+
+            } catch (err) {
+                console.error(err);
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: err.message || 'No se pudieron recargar las citas.',
+                    confirmButtonColor: '#606eb2'
+                });
+            }
+        }
+
+        const nhcInput  = document.getElementById('nhcInput');
+        const buscarBtn = document.getElementById('buscarBtn');
+
+        if (nhcInput && buscarBtn) {
+          nhcInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();          // evita submit/reload si estuviera dentro de un <form>
+              buscarBtn.click();           // reutiliza tu lógica actual del botón
+            }
+          });
+        }
+
+
+        document.getElementById("buscarBtn").addEventListener("click", async () => {
+            const nhc = document.getElementById("nhcInput").value;
+            if (!nhc) return;
+
+            // Ocultamos la tabla de HorariosPorMedicoDia si ya existía
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "none";
+
+            // 1. Paso 1: solo cargar datos personales y cohortes
+            const response = await fetch(`${apiBase}/ObtenerPacienteYMedico?nhc=${nhc}`);
+            const data = await response.json();
+
+            if (!response.ok || !data.paciente) {
+                Swal.fire("Error", "No se encontraron datos para este NHC.", "error");
+                return;
+            }
+
+            // Limpiar datos anteriores
+            document.getElementById("datosPaciente").style.display = "none";
+            document.getElementById("datosCita").style.display = "none";
+            document.getElementById("cohorteContainer").style.display = "none";
+            document.getElementById("citaExistenteCard").style.display = "none";
+            document.getElementById("medicoSelect").innerHTML = "";
+            document.getElementById("horariosContainer").innerHTML = "";
+
+            // Mostrar datos personales
+            const p = data.paciente;
+            document.getElementById("datosPaciente").style.display = "block";
+            document.getElementById("nhcPaciente").textContent = p.nhc;
+            document.getElementById("nombrePaciente").textContent = `${p.nombre} ${p.apellido}`;
+            document.getElementById("fechaNacimiento").textContent = formatearFecha(p.fechaNacimiento);
+            document.getElementById("edadPaciente").textContent = p.edad;
+            document.getElementById("dpiPaciente").textContent = p.dpi;
+            document.getElementById("direccionPaciente").textContent = p.direccion;
+            document.getElementById("telefonoPaciente").textContent = p.telefono;
+            document.getElementById("medicoAsignadoPaciente").textContent = p.nombreMedico || "(Sin asignar)";
+            document.getElementById("entregoDpiPaciente").textContent = p.entregoDpi === "S" ? "Sí" : "No";
+            document.getElementById("observacionesPaciente").textContent = p.observaciones || "(Sin observaciones)";
+            document.getElementById("idpaciente").textContent = p.idpaciente;
+
+            // 2. Mostrar especialidades
+            if (data.especialidades && data.especialidades.length > 0) {
+                const cohorteSelect = document.getElementById("cohorteSelect");
+                cohorteSelect.innerHTML = ''; // limpiar opciones
+
+                const tieneCohorte = data.especialidades.some(e => e.pertenece === 1);
+
+                // Placeholder
+                const placeholder = document.createElement("option");
+                placeholder.disabled = true;
+                placeholder.selected = !tieneCohorte; // seleccionado si no tiene cohorte
+                placeholder.textContent = tieneCohorte
+                    ? "Seleccione una especialidad (marcadas pertenecen al paciente)"
+                    : "Seleccione una especialidad";
+                cohorteSelect.appendChild(placeholder);
+
+                // Ordenamiento
+                let especialidades = data.especialidades;
+
+                if (!tieneCohorte) {
+                    // Si no tiene cohorte, ordenar ascendente por idEspecialidad
+                    especialidades = especialidades.sort((a, b) => a.idEspecialidad - b.idEspecialidad);
+                } else {
+                    // Si tiene cohorte, sticky: primero las que pertenecen al paciente
+                    especialidades = [
+                        ...especialidades.filter(e => e.pertenece === 1),
+                        ...especialidades.filter(e => e.pertenece !== 1)
+                    ];
+                }
+
+                // Añadimos todas las especialidades
+                especialidades.forEach(e => {
+                    const option = document.createElement("option");
+                    option.value = e.idEspecialidad;
+                    option.textContent = e.nombreEspecialidad;
+
+                    // Marcamos con dataset si pertenece al paciente
+                    if (e.pertenece === 1) {
+                        option.dataset.pertenece = "1";
+                    }
+
+                    cohorteSelect.appendChild(option);
+                });
+
+                document.getElementById("cohorteContainer").style.display = "block";
+
+                // Alerta si no tiene cohorte
+                if (!tieneCohorte) {
+                    Swal.fire(
+                        "Atención",
+                        "Este paciente no tiene cohorte asignada. Por favor elija una especialidad para crear una cita sin asignar cohorte al paciente; la cohorte debe asignarse manualmente.",
+                        "warning"
+                    );
+                } else {
+                    // Seleccionamos la primera cohorte que pertenece al paciente y disparar change
+                    const primera = cohorteSelect.querySelector('option[data-pertenece="1"]');
+                    if (primera) {
+                        cohorteSelect.value = primera.value;
+                        cohorteSelect.dispatchEvent(new Event('change'));
+                    }
+                }
+
+                // ---- CSS profesional para resaltar opciones pertenecientes ----
+                cohorteSelect.classList.add("cohorte-dropdown");
+
+                if (!document.getElementById("cohorteStyles")) {
+                    const style = document.createElement("style");
+                    style.id = "cohorteStyles";
+                    style.textContent = `
+                        select.cohorte-dropdown option[data-pertenece="1"] {
+                            background-color: #d1e7dd; /* verde claro */
+                            font-weight: bold;
+                        }
+                    `;
+                    document.head.appendChild(style);
+                }
+
+            } else {
+                document.getElementById("cohorteContainer").style.display = "none";
+                Swal.fire("Atención", "No se encontraron especialidades disponibles.", "warning");
+            }
+        });
+
+        document.getElementById("cohorteSelect").addEventListener("change", async function () {
+            const idPaciente = document.getElementById("idpaciente").textContent;
+            const idCohorte = this.value;
+
+            //Ocultamos la tabla de HorariosPorMedicoDia si ya existía
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "none";
+
+            if (!idPaciente || !idCohorte) return;
+
+            console.log("Datos paciente: ", idPaciente)
+            console.log("Datos cohorte: ", idCohorte)
+
+            try {
+                const response = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idCohorte}`);
+                if (!response.ok) throw new Error("No se pudieron obtener los datos del paciente.");
+
+                const data = await response.json();
+
+                // --- Normalización de citas ---
+                const hoy = new Date(); hoy.setHours(0,0,0,0);
+                const citasRaw = Array.isArray(data.citas) ? data.citas : [];
+
+                // Filtrar solo futuras (>= hoy) y ordenar por fecha y hora asc
+                const citasFuturas = citasRaw
+                    .filter(c => {
+                    if (!c || !c.fecha) return false;
+                    const d = new Date(String(c.fecha).replace(/-/g,'/'));
+                    d.setHours(0,0,0,0);
+                    return d >= hoy;
+                    })
+                    .sort((a, b) => {
+                    const byFecha = String(a.fecha).localeCompare(String(b.fecha));
+                    if (byFecha !== 0) return byFecha;
+                    // si traes HH:mm como string, esto los ordena también
+                    return String(a.hora || '').localeCompare(String(b.hora || ''));
+                    });
+
+                // Elegir fecha base:
+                // 1) si hay citas futuras, toma la primera; 2) si no, usa el valor del input; 3) y si no, hoy.
+                const hoyISO = new Date().toISOString().slice(0,10);
+                const fechaBase =
+                    (citasFuturas[0]?.fecha) ||
+                    document.getElementById("fechaCita").value ||
+                    hoyISO;
+                
+                console.log("FechaBase: ", fechaBase)
+
+                await refrescarInfoCita(idPaciente, {
+                    modo: 'unMedico',
+                    fechaBase,             // <- ahora viene de la primera cita futura (si existe)
+                    datosCohorte: data
+                });
+
+            } catch (error) {
+                console.error("Error al cargar datos de cohorte:", error);
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No se pudieron cargar los datos de la cohorte seleccionada.',
+                    confirmButtonColor: '#606eb2'
+                });
+            }
+        });
+
+        document.getElementById("medicoSelect").addEventListener("change", async (e) => {
+            const idPaciente = document.getElementById("idpaciente").textContent;
+            const fecha = document.getElementById("fechaCita").value;
+            const idMedicoSeleccionado = e.target.value; // ✅ Médico elegido manualmente
+
+            // Ocultamos la tabla de HorariosPorMedicoDia si ya existía
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "none";
+
+            if (!fecha || !idPaciente) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Datos incompletos',
+                    text: 'Debe seleccionar un médico y una fecha para continuar.',
+                    confirmButtonColor: '#606eb2'
+                });
+                return;
+            }
+
+            await refrescarInfoCita(idPaciente, {
+                modo: 'unMedico',
+                fechaBase: fecha,
+                idMedicoSeleccionado: idMedicoSeleccionado  // ✅ Pasamos selección manual
+            });
+        });
+
+
+        document.getElementById("fechaCita").addEventListener("change", async (e) => {
+          if (window.__limpiezaEnCurso) return;
+
+          const fecha = e.target.value;       // yyyy-MM-dd
+          window.__preferirFechaInput = true; // el usuario cambió manualmente
+
+          // ✅ Solo validar médico cuando la vista es "uno-medico"
+          if (window.__vistaHorarios === 'uno-medico') {
+            const idMedico = document.getElementById("medicoSelect").value;
+            if (!validarSeleccionMedicoYFecha(fecha, idMedico)) return;
+          }
+
+          await refrescarVistaActual(fecha);
+        });
+
+
+        function validarSeleccionMedicoYFecha(fecha, idMedico) {
+            
+            if (!idMedico || !fecha) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Datos incompletos',
+                    text: 'Debe seleccionar un médico y una fecha.',
+                    confirmButtonColor: '#606eb2'
+                });
+                return false;
+            }
+            return true;
+        }                
+
+        async function cargarHorariosDesde(fecha, idMedico) {
+            if (!fecha || !idMedico) return;
+
+            mostrarProcesandoHorarios(true);
+            window.__vistaHorarios = 'uno-medico';
+            //console.log("fechas habiles en cargar horarios desde antes de la llamada: ", fecha)
+            const fechasHabiles = await obtenerDiasHabilesDesde(fecha, 5, 5);
+            //console.log("fechas habiles en cargar horarios desde: ", fechasHabiles)
+            try {
+                const response = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        idMedico: idMedico,
+                        idEspecialidad: parseInt(document.getElementById("cohorteSelect").value),
+                        fechas: fechasHabiles.map(f => ({
+                            fecha: parseFechaSinHora(f.fecha),
+                            estado: f.estado
+                        }))
+                    })
+                });
+                const horarios = await response.json();
+
+                if (Array.isArray(horarios)) {
+                    //console.log("Datos devueltos horarios disponibles: ",horarios)
+                    await renderHorarios(horarios);
+                } else {                    
+                    alert("Ocurrió un error al obtener los horarios.");
+                }
+            } catch (error) {
+                alert("Error al cargar los horarios.");
+            } finally {
+                mostrarProcesandoHorarios(false);
+            }
+        }
+
+        function obtenerJsonMedicoSeleccionado() {
+            const select = document.getElementById("medicoSelect");
+            const idMedico = select.value;
+            const nombreMedico = select.options[select.selectedIndex]?.text || "Médico asignado";
+
+            // Construimos un JSON con el mismo formato { "id": "nombre" }
+            const jsonMedicos = {};
+            if (idMedico) {
+                jsonMedicos[idMedico] = nombreMedico;
+            }
+
+            return JSON.stringify(jsonMedicos); // Devuelve string para usar en data-json-medicos
+        }
+
+
+        async function renderHorarios(horarios) {
+            const container = document.getElementById("horariosContainer");
+            window.__modoVerMedicosActivo = false;
+            document.getElementById('tablaHorarios')?.removeAttribute('data-view');
+
+            setTituloHorarios('uno-medico');
+
+            const grouped = groupBy(horarios, h => h.fecha.split('T')[0]);
+            //debugger
+            const fechaSeleccionada = document.getElementById("fechaCita").value;
+            //console.log("fechas habiles en render horarios antes de la llamada: ", fechaSeleccionada)
+            const fechasHabiles = await obtenerDiasHabilesDesde(fechaSeleccionada, 5, 5);
+            //console.log("fechas habiles render horario: ", fechasHabiles)
+            const horasUnicas = [...new Set(horarios.map(h => h.horaInicio))].sort();
+
+            let html = `
+            <div class="table-responsive">
+            <table class="table table-bordered table-hover table-sm align-middle text-center">
+                <thead class="table-primary text-nowrap">
+                    <tr>
+                        <th style="min-width: 80px;">Hora</th>`;
+
+            fechasHabiles.forEach(f => {
+                const fechaLegible = new Date(f.fecha + "T00:00:00").toLocaleDateString('es-ES', {
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+                });
+                html += `<th style="min-width: 70px;">${fechaLegible}</th>`;
+            });
+            html += `</tr></thead><tbody>`;
+
+            horasUnicas.forEach(hora => {
+                html += `<tr><td><strong>${hora}</strong></td>`;
+                fechasHabiles.forEach(f => {
+                    const match = grouped[f.fecha]?.find(h => {
+                        return h.horaInicio.trim().substring(0, 5) === hora;
+                    });
+                    if (match) {
+                        const estado = match.estado;
+                        let clase = '';
+                        let disabled = '';
+                        let tooltip = '';
+                        let icono = '';
+                        let estilo = '';
+
+                        switch (estado) {
+                            case "Disponible":
+                                clase = 'btn-outline-success';
+                                disabled = '';
+                                tooltip = '';
+                                icono = '<i class="fas fa-check-circle me-1"></i>';
+                                estilo = '';
+                                break;
+
+                            case "Ocupado":
+                                clase = 'btn-ocupado'; // Clase personalizada si tienes CSS
+                                disabled = 'disabled';
+                                tooltip = 'data-bs-toggle="tooltip" title="Horario ocupado"';
+                                icono = '<i class="fas fa-user-clock me-1"></i>';
+                                estilo = 'style="background-color: #f8d7da !important; color: #721c24 !important; border: 1px solid #f5c6cb !important"';
+                                break;
+
+                            case "Bloqueado":
+                                clase = 'btn-bloqueado';
+                                disabled = 'disabled';
+                                tooltip = 'data-bs-toggle="tooltip" title="Horario bloqueado"';
+                                icono = '<i class="fas fa-ban me-1"></i>';
+                                estilo = 'style="background-color: #d6d8d9 !important; color: #383d41 !important; border: 1px solid #c6c8ca !important"';
+                                break;
+
+                            default: // Para 'No disponible' o cualquier otro
+                                clase = 'btn-secondary';
+                                disabled = 'disabled';
+                                tooltip = 'data-bs-toggle="tooltip" title="No disponible"';
+                                icono = '<i class="fas fa-lock me-1"></i>';
+                                estilo = 'style="background-color: #e2e3e5 !important; color: #6c757d !important; border: 1px solid #d6d8db !important"';
+                                break;
+                        }
+                        const jsonMedico = obtenerJsonMedicoSeleccionado();
+
+                        html += `<td>
+                            <button class="btn ${clase} btn-sm w-100 d-flex justify-content-center align-items-center"
+                                ${estilo}
+                                ${disabled}
+                                ${tooltip}
+                                data-id-horario="${match.idHorario}"
+                                data-fecha="${match.fecha}"
+                                data-hora="${match.horaInicio}"
+                                data-json-medicos='${jsonMedico}'>
+                                ${icono}${estado}
+                            </button>
+                        </td>`;
+                    } else {
+                        html += `<td><span class="text-muted">-</span></td>`;
+                    }
+
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+            document.getElementById("tablaHorarios").style.display = "block";
+
+            // Eventos para botones disponibles un solo medico
+            container.querySelectorAll('button.btn-outline-success').forEach(button => {
+                button.addEventListener('click', async function () {
+                    const idPaciente = document.getElementById("idpaciente").textContent;
+                    const nhc = document.getElementById("nhcInput").value;
+                    const usuarioRegistro = '@(User?.Identity?.Name ?? "anonimo")';
+                    const idHorario = parseInt(this.getAttribute("data-id-horario"));
+                    const fecha = this.getAttribute("data-fecha");
+                    const hora = this.getAttribute("data-hora");
+                    const idMedico = document.getElementById("medicoSelect").value;
+                    const idEspecialidad = parseInt(document.getElementById("cohorteSelect").value || "0");
+
+                    // Detectar si es modificación de cita
+                    const idCita = document.getElementById("tdIdCita").textContent || null;
+
+                    // 1️⃣ Validar fecha
+                    const resultado = validarFechaHoraCita(fecha, hora);
+                    if (!resultado.valido) {
+                        await Swal.fire({
+                            icon: 'warning',
+                            title: 'Fecha inválida',
+                            text: resultado.mensaje,
+                            confirmButtonColor: '#606eb2'
+                        });
+                        return;
+                    }
+
+                    // 2️⃣ Obtener nombre del médico
+                    const jsonMedicos = this.getAttribute("data-json-medicos");
+                    const nombreMedico = obtenerNombreMedico(idMedico, jsonMedicos);
+
+                    // 3️⃣ Confirmación
+                    const confirmado = await confirmarAgendarCita(fecha, hora, nombreMedico, 'T');
+                    if (!confirmado) return;
+
+                    // 4️⃣ Guardar cita (Insert o Update según IdCita)
+                    const body = {
+                        idCita: idCita || null,
+                        nhc,
+                        idMedico,
+                        fecha,
+                        idHorario,
+                        usuarioRegistro,
+                        idEspecialidad
+                    };
+
+                    try {
+                        const response = await fetch(`${apiBase}/GuardarCita`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            await Swal.fire({
+                                icon: 'success',
+                                title: 'Cita guardada',
+                                text: data.mensaje,
+                                confirmButtonColor: '#606eb2'
+                            });
+
+                            // Refrescar vista completa
+                            await refrescarInfoCita(idPaciente, {
+                                modo: 'unMedico',
+                                fechaBase: fecha
+                            });
+                        } else {
+                            const error = await response.text();
+                            await Swal.fire({
+                                icon: 'error',
+                                title: 'Error al guardar la cita',
+                                text: error,
+                                confirmButtonColor: '#606eb2'
+                            });
+                        }
+                    } catch (error) {
+                        await Swal.fire({
+                            icon: 'error',
+                            title: 'Error de conexión',
+                            text: error.message || error,
+                            confirmButtonColor: '#606eb2'
+                        });
+                    }
+                });
+            });
+
+        }
+
+        function groupBy(array, keyFn) {
+            return array.reduce((acc, item) => {
+                const key = keyFn(item);
+                if (!acc[key]) acc[key] = [];
+                acc[key].push(item);
+                return acc;
+            }, {});
+        }
+
+        function validarFechaHoraCita(fechaStr, horaStr) {
+          // Acepta 'yyyy-MM-dd' (lo que te llega del backend) o 'dd-MM-yyyy'
+          function parseFechaLocal(s) {
+            if (typeof s !== 'string') return null;
+            const parts = s.split('-').map(Number);
+            if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+
+            let y, m, d;
+            // Si la primera parte es > 31 asumimos yyyy-MM-dd; si no, dd-MM-yyyy
+            if (parts[0] > 31) { y = parts[0]; m = parts[1]; d = parts[2]; }
+            else { d = parts[0]; m = parts[1]; y = parts[2]; }
+
+            // Date(año, mesIndex, día) crea fecha en zona local (evita desfases por UTC)
+            return new Date(y, m - 1, d, 0, 0, 0, 0);
+          }
+
+          const ahora = new Date();
+          const hoyLocal = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()); // 00:00 hoy
+          const fechaCita = parseFechaLocal(fechaStr);
+
+          if (!fechaCita || isNaN(fechaCita)) {
+            return { valido: false, mensaje: "Fecha de cita inválida." };
+          }
+
+          // 1) La fecha de la cita no puede ser anterior a hoy
+          if (fechaCita < hoyLocal) {
+            return { valido: false, mensaje: "No puede agendar una cita en una fecha anterior a hoy." };
+          }
+
+          // 2) Si la cita es hoy, validar hora (al menos +10 minutos)
+          if (fechaCita.getTime() === hoyLocal.getTime()) {
+            if (!horaStr) {
+              return { valido: false, mensaje: "Debe seleccionar una hora para la cita." };
+            }
+            const [hh, mm] = horaStr.split(':').map(Number);
+            if (Number.isNaN(hh) || Number.isNaN(mm)) {
+              return { valido: false, mensaje: "Hora de cita inválida." };
+            }
+
+            const citaHoy = new Date(
+              fechaCita.getFullYear(), fechaCita.getMonth(), fechaCita.getDate(), hh, mm, 0, 0
+            );
+            const ahoraMasDiez = new Date(ahora.getTime() + 10 * 60 * 1000);
+
+            if (citaHoy <= ahoraMasDiez) {
+              return { valido: false, mensaje: "La cita debe ser al menos 10 minutos más tarde que la hora actual." };
+            }
+          }
+
+          return { valido: true, mensaje: "" };
+        }
+
+
+        async function obtenerDiasHabilesDesde(fechaBaseStr, diasAntes, diasDespues) {
+            const fechaReferencia = document.getElementById("fechaCita").value;
+            const idMedico = document.getElementById("medicoSelect").value || null;
+            //console.log("fecha base str, viene de parametro: ", fechaBaseStr)
+            
+            // if (fechaReferencia == null || fechaReferencia === undefined || fechaReferencia === '') {
+            //     fechaReferencia = FechaBaseStr;  // Asignamos FechaBaseStr si es null o undefined
+            // }
+            // debugger
+
+            const response = await fetch(`${apiBase}/obtenerDiasHabilesDesde`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    fechaBase: fechaBaseStr,
+                    diasAntes: 5,
+                    diasDespues: 5,
+                    fechaReferencia: fechaReferencia,
+                    maxDiasCalendario: 15,
+                    idMedico: idMedico
+                })
+            });
+
+            const data = await response.json();
+
+            //console.log("Datos de data: ", data)
+
+            return data; // Asume que el resultado es un array de fechas formateadas en 'YYYY-MM-DD', 'Estado' -- 'Disponible' o 'Ocupado'
+        }
+
+        function parseFechaSinHora(fechaStr) {
+            if (fechaStr instanceof Date) {
+                fechaStr = fechaStr.toISOString().split('T')[0]; // convierte a 'YYYY-MM-DD'
+            }
+            const [a, m, d] = fechaStr.split('-');
+            return new Date(Date.UTC(parseInt(a), parseInt(m) - 1, parseInt(d)));
+        }
+
+        function mostrarProcesandoHorarios(mostrar) {
+            const el = document.getElementById("procesandoHorarios");
+            el.style.display = mostrar ? "block" : "none";
+        }
+
+        document.getElementById("btnVerDisponibilidadTodos").addEventListener("click", async () => {
+          const fechaBase = document.getElementById("fechaCita").value;
+          await cargarDisponibilidadTodos(fechaBase);
+        });
+
+
+        // Reutiliza la lógica del botón "Ver disponibilidad de todos".
+        // Es exactamente lo que ya haces en ese click, solo que ahora en función.
+        async function cargarDisponibilidadTodos(fechaBase) {
+          const idPaciente = document.getElementById("idpaciente").textContent;
+          const idEspecialidadBase = document.getElementById("cohorteSelect").value || null;
+
+          setTituloHorarios('todos-semanal');
+          window.__vistaHorarios = 'todos-semanal';
+
+          // Ocultar la tabla de "por médico en un día" si estuviera visible
+          const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+          if (contMedicoDia) contMedicoDia.style.display = "none";
+
+          if (!idPaciente) {
+            await Swal.fire({ icon: 'warning', title: 'No hay paciente seleccionado.', confirmButtonColor: '#606eb2' });
+            return;
+          }
+          if (!fechaBase) {
+            await Swal.fire({ icon: 'warning', title: 'Seleccione una fecha base primero.', confirmButtonColor: '#606eb2' });
+            return;
+          }
+
+          // 1️⃣ Obtener días hábiles
+          const fechasHabiles = await obtenerDiasHabilesDesde(fechaBase, 5, 5);
+
+          // 2️⃣ Request
+          const requestBody = {
+            idEspecialidad: idEspecialidadBase ? parseInt(idEspecialidadBase) : null,
+            fechas: fechasHabiles.map(f => ({
+              fecha: parseFechaSinHora(f.fecha),
+              estado: f.estado
+            }))
+          };
+
+          // 3️⃣ Fetch + render
+          try {
+            const response = await fetch(`${apiBase}/HorariosDisponiblesTodosMedicos`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestBody)
+            });
+
+            if (!response.ok) {
+              const errorText = await response.text();
+              throw new Error(errorText);
+            }
+
+            const horarios = await response.json();
+            await renderHorariosTodos(horarios);
+
+            // Mostrar sección
+            document.getElementById("tablaHorarios").style.display = "block";
+            document.getElementById("horariosContainer").style.display = "block";
+          } catch (error) {
+            console.error("Error al obtener disponibilidad de todos los médicos:", error);
+            await Swal.fire({
+              icon: 'error',
+              title: 'Error al cargar horarios',
+              text: error.message || 'No se pudieron obtener los horarios disponibles.',
+              confirmButtonColor: '#606eb2'
+            });
+          }
+        }
+
+        async function renderHorariosTodos(horarios) {
+            const container = document.getElementById("horariosContainer");
+            window.__modoVerMedicosActivo = false;
+            document.getElementById('tablaHorarios')?.removeAttribute('data-view');
+
+            // Agrupar horarios por fecha
+            const grouped = groupBy(horarios, h => h.fecha);
+
+            const fechaSeleccionada = document.getElementById("fechaCita").value;
+            //console.log("fechas habiles renderHorariosTodos antes de la llamada: ", fechaSeleccionada)
+            const fechasHabiles = await obtenerDiasHabilesDesde(fechaSeleccionada, 5, 5);
+            //console.log("fechas habiles renderHorariosTodos: ", fechasHabiles)
+            const horasUnicas = [...new Set(horarios.map(h => h.horaInicio))].sort();
+
+            let html = `
+            <div class="table-responsive">
+            <table class="table table-bordered table-hover table-sm align-middle text-center">
+                <thead class="table-primary text-nowrap">
+                    <tr>
+                        <th style="min-width: 80px;">Hora</th>`;
+            fechasHabiles.forEach(f => {
+                const fechaLegible = new Date(f.fecha + "T00:00:00").toLocaleDateString('es-ES', {
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+                });
+                html += `<th style="min-width: 70px;">${fechaLegible}</th>`;
+            });
+            html += `</tr></thead><tbody>`;
+
+            horasUnicas.forEach(hora => {
+                html += `<tr><td><strong>${hora}</strong></td>`;
+                fechasHabiles.forEach(f => {
+                    const match = grouped[f.fecha]?.find(h => h.horaInicio === hora);
+                    if (match) {
+                        const estado = match.estado;
+                        let clase = '';
+                        let disabled = '';
+                        let icono = '';
+                        let estilo = '';
+                        let tooltip = '';
+
+                        switch (estado) {
+                            case "Disponible":
+                                clase = 'btn-outline-success';
+                                disabled = '';
+                                icono = '<i class="fas fa-check-circle me-1"></i>';
+                                estilo = '';
+                                tooltip = `data-bs-toggle="tooltip" title="Médicos disponibles:\n${match.nombresDisponibles}"`;
+                                break;
+
+                            case "Ocupado":
+                                clase = 'btn-ocupado';
+                                disabled = 'disabled';
+                                icono = '<i class="fas fa-user-clock me-1"></i>';
+                                estilo = 'style="background-color: #f8d7da !important; color: #721c24 !important; border: 1px solid #f5c6cb !important"';
+                                tooltip = 'data-bs-toggle="tooltip" title="Todos los médicos ocupados en este horario"';
+                                break;
+
+                            case "Bloqueado":
+                                clase = 'btn-bloqueado';
+                                disabled = 'disabled';
+                                icono = '<i class="fas fa-ban me-1"></i>';
+                                estilo = 'style="background-color: #d6d8d9 !important; color: #383d41 !important; border: 1px solid #c6c8ca !important"';
+                                tooltip = 'data-bs-toggle="tooltip" title="Todos los médicos en descanso en este horario"';
+                                break;
+                            case "Ausente":
+                                clase = 'btn-bloqueado'; // o btn-secondary
+                                disabled = 'disabled';
+                                icono = '<i class="fas fa-plane-departure me-1"></i>';
+                                estilo = 'style="background-color: #f0ad4e !important; color: #fff !important"';
+                                tooltip = 'data-bs-toggle="tooltip" title="Médico ausente"';
+                                break;
+
+                            default: // Para "No disponible" u otros
+                                clase = 'btn-secondary';
+                                disabled = 'disabled';
+                                icono = '<i class="fas fa-lock me-1"></i>';
+                                estilo = 'style="background-color: #e2e3e5 !important; color: #6c757d !important; border: 1px solid #d6d8db !important"';
+                                tooltip = 'data-bs-toggle="tooltip" title="No disponible"';
+                                break;
+                        }
+
+                        const medicosJson = {};
+                        const ids = (match.medicosDisponibles || '').split(',').map(id => id.trim()).filter(id => id !== '');
+                        const nombres = (match.nombresDisponibles || '').split(',').map(n => n.trim()); // ¡NO filtramos para no perder alineación!
+                        ids.forEach((id, idx) => {
+                            const nombre = nombres[idx];
+                            medicosJson[id] = nombre && nombre.length ? nombre : `Médico #${id}`;
+                        });
+
+                        html += `<td>
+                            <button class="btn ${clase} btn-sm w-100 d-flex justify-content-center align-items-center"
+                                ${estilo}
+                                ${disabled}
+                                ${tooltip}
+                                data-fecha="${match.fecha}"
+                                data-hora="${match.horaInicio}"
+                                data-id-horario="${match.idHorario}"
+                                data-medicos-disponibles="${match.medicosDisponibles}"
+                                data-nombres-disponibles="${match.nombresDisponibles}"
+                                data-json-medicos='${JSON.stringify(medicosJson)}'>
+                                ${icono}${estado}
+                            </button>
+                        </td>`;
+                    } else {
+                        html += `<td><span class="text-muted">-</span></td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+            document.getElementById("tablaHorarios").style.display = "block";
+
+            //Activa los tooltips de Bootstrap 5
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl, { html: false });
+            });
+
+            
+            // Eventos para agendar con médico aleatorio
+            container.querySelectorAll('button.btn-outline-success').forEach(button => {
+                button.addEventListener('click', async function () {
+                    const idPaciente = document.getElementById("idpaciente").textContent;
+                    const nhc = document.getElementById("nhcInput").value;
+                    const usuarioRegistro = '@(User?.Identity?.Name ?? "anonimo")';
+                    const idHorario = parseInt(this.getAttribute("data-id-horario"));
+                    const fecha = this.getAttribute("data-fecha");
+                    const hora = this.getAttribute("data-hora");
+                    const idEspecialidad = parseInt(document.getElementById("cohorteSelect").value || "0");
+
+                    const medicosRaw = this.getAttribute("data-medicos-disponibles");
+                    const nombresRaw = this.getAttribute("data-nombres-disponibles");
+
+                    const medicosDisponibles = limpiarIds(medicosRaw);
+                    // const medicoAleatorio = medicosDisponibles[Math.floor(Math.random() * medicosDisponibles.length)];
+                    // const jsonMedicos = this.getAttribute("data-json-medicos");                    
+                    // const nombreMedico = obtenerNombreMedico(medicoAleatorio, jsonMedicos);
+
+                    // cargar cargas por médico para ESA fecha
+                    const cargas = await obtenerCargasPorMedico(fecha, idEspecialidad);
+                    // elegir el menos cargado entre los disponibles
+                    const idMedicoElegido = seleccionarMedicoConMenosCitas(medicosDisponibles, cargas);
+                    // nombre para la alerta
+                    const jsonMedicos = this.getAttribute("data-json-medicos");
+                    const nombreMedico = obtenerNombreMedico(idMedicoElegido, jsonMedicos);
+
+                    // Detectar si es modificación de cita
+                    const idCita = document.getElementById("tdIdCita").textContent || null;
+
+                    // 1️⃣ Validar fecha
+                    const resultado = validarFechaHoraCita(fecha, hora);
+                    if (!resultado.valido) {
+                        await Swal.fire({
+                            icon: 'warning',
+                            title: 'Fecha inválida',
+                            text: resultado.mensaje,
+                            confirmButtonColor: '#606eb2'
+                        });
+                        return;
+                    }
+
+                    // 2️⃣ Obtener nombre del médico aleatorio
+                    //const nombreMedico = await obtenerNombreMedico(medicoAleatorio, medicosRaw, nombresRaw);
+
+                    // 3️⃣ Confirmación
+                    const confirmado = await confirmarAgendarCita(fecha, hora, nombreMedico, 'T');
+                    if (!confirmado) return;
+
+                    // 4️⃣ Guardar cita
+                    const body = {
+                        idCita: idCita || null,
+                        nhc,
+                        idMedico: idMedicoElegido,
+                        fecha,
+                        idHorario,
+                        usuarioRegistro,
+                        idEspecialidad
+                    };
+
+                    try {
+                        const response = await fetch(`${apiBase}/GuardarCita`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            await Swal.fire({
+                                icon: 'success',
+                                title: 'Cita guardada',
+                                text: data.mensaje,
+                                confirmButtonColor: '#606eb2'
+                            });
+
+                            // Refrescar vista completa
+                            await refrescarInfoCita(idPaciente, {
+                                modo: 'todosMedicos',
+                                fechaBase: fecha
+                            });
+                        } else {
+                            const error = await response.text();
+                            await Swal.fire({
+                                icon: 'error',
+                                title: 'Error al guardar la cita',
+                                text: error,
+                                confirmButtonColor: '#606eb2'
+                            });
+                        }
+                    } catch (error) {
+                        await Swal.fire({
+                            icon: 'error',
+                            title: 'Error de conexión',
+                            text: error.message || error,
+                            confirmButtonColor: '#606eb2'
+                        });
+                    }
+                });
+            });
+
+        }
+
+        function limpiarIds(medicosRaw) {
+            return medicosRaw
+                .split(',')
+                .map(id => id.trim())
+                .filter(id => id !== "")
+                .map(id => parseInt(id, 10));
+        }
+
+        function formatearFecha(fechaTexto) {
+            //console.log("fecha de entrada: " + fechaTexto);
+            if (!fechaTexto || !fechaTexto.includes('/')) return 'Fecha inválida';
+
+            try {
+                const [fechaParte] = fechaTexto.split(' '); // "16/06/1980"
+                const [dia, mes, anio] = fechaParte.split('/');
+                if (!dia || !mes || !anio) return 'Fecha inválida';
+                return `${dia}/${mes}/${anio}`;
+            } catch (e) {
+                return 'Fecha inválida';
+            }
+        }
+
+        // Función global para cargar los datos del paciente TS
+        async function cargarDatosPacienteEdicion(idPaciente) {
+            try {
+                const response = await fetch(`${apiBase}/ObtenerDatosPacienteTS/${idPaciente}`);
+                            
+
+                if (!response.ok) {
+                    const errorText = await response.text(); // ✅ Solo si vas a usar text()
+                    throw new Error(`No se pudo obtener los datos del paciente. Código ${response.status}: ${errorText}`);
+                }
+
+                const data = await response.json();
+                //console.log("datos paciente: " , data)
+
+                // Datos Generales
+                document.getElementById("NHC").value = data.nhc;
+                document.getElementById("Direccion").value = data.direccion || "";
+                document.getElementById("Observaciones").value = data.observaciones || "";
+                //console.log("entregoDPI: ", data.entregoDpi);
+                if (data.entregoDpi !== undefined) {
+                    document.getElementById("EntregoDPI").checked = (data.entregoDpi?.trim().toUpperCase() === "S");
+                }
+
+                // Ubicación
+                await cargarUbicacionCompleta(data.idPais, data.idDepartamento, data.idMunicipio, data.idZona);
+
+                // Teléfonos y datos relacionados
+                document.getElementById("Telefono1").value = data.telefono1 || "";
+                document.getElementById("Telefono2").value = data.telefono2 || "";
+                document.getElementById("Telefono3").value = data.telefono3 || "";
+                document.getElementById("Telefono4").value = data.telefono4 || "";
+
+                // carga dinamicamente las opciones de a quien pertenece dejando seleccionado segun lo que trae de la tabla de pacientes
+                await cargarOpcionesPertenece("PerteneceTelefono1", data.perteneceTelefono1);
+                await cargarOpcionesPertenece("PerteneceTelefono2", data.perteneceTelefono2);
+                await cargarOpcionesPertenece("PerteneceTelefono3", data.perteneceTelefono3);
+                await cargarOpcionesPertenece("PerteneceTelefono4", data.perteneceTelefono4);
+
+                document.getElementById("ConoceTXTelefono1").checked = (data.conoceTxtelefono1?.trim().toUpperCase() === "SI");
+                document.getElementById("ConoceTXTelefono2").checked = (data.conoceTxtelefono2?.trim().toUpperCase() === "SI");
+                document.getElementById("ConoceTXTelefono3").checked = (data.conoceTxtelefono3?.trim().toUpperCase() === "SI");
+                document.getElementById("ConoceTXTelefono4").checked = (data.conoceTxtelefono4?.trim().toUpperCase() === "SI");
+
+            } catch (error) {
+                console.error("Error al cargar los datos del paciente:", error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No se pudieron cargar los datos del paciente.',
+                    confirmButtonColor: '#606eb2'
+                });
+            }
+        }
+
+        // Evento para botón "Editar datos"
+        const btnEditar = document.getElementById("btnEditarPaciente");
+
+        btnEditar.addEventListener("click", async () => {
+          // Tu #idpaciente es un <div> oculto (textContent). Si en algún momento
+          // pasara a ser <input type="hidden">, el .value también funcionaría.
+          const idpaciente =
+            document.getElementById("idpaciente")?.textContent?.trim() ||
+            document.getElementById("idpaciente")?.value?.trim();
+
+          if (!idpaciente) {
+            await Swal.fire(
+              "NHC requerido",
+              "Debe ingresar el NHC del paciente antes de editar",
+              "warning"
+            );
+            return;
+          }
+
+          const modalElement = document.getElementById("modalEditarPaciente");
+          if (!modalElement) {
+            console.error("No se encontró #modalEditarPaciente en el DOM.");
+            await Swal.fire("Error", "No se encontró la ventana de edición.", "error");
+            return;
+          }
+
+          ensureModalInBody(modalElement);
+
+          try {
+            // UX: deshabilita el botón mientras carga
+            btnEditar.disabled = true;
+            const prevHtml = btnEditar.innerHTML;
+            btnEditar.innerHTML =
+              '<span class="spinner-border spinner-border-sm me-1"></span> Cargando…';
+
+            // Carga los datos antes de abrir el modal
+            await cargarDatosPacienteEdicion(idpaciente);
+
+            // Abre/recicla la instancia del modal (evita duplicados de backdrop)
+            const modal = bootstrap.Modal.getOrCreateInstance(modalElement, {
+              backdrop: "static",
+              keyboard: false
+            });
+            modal.show();
+
+            // Restaura botón
+            btnEditar.innerHTML = prevHtml;
+            btnEditar.disabled = false;
+          } catch (error) {
+            console.error("Error al cargar el modal de edición:", error);
+            await Swal.fire("Error", "No se pudieron cargar los datos del paciente", "error");
+            btnEditar.disabled = false;
+            // Restaura texto si se cambió antes
+            if (btnEditar.innerHTML.includes("spinner-border")) {
+              btnEditar.innerHTML = '<i class="fas fa-edit me-1"></i> Editar datos';
+            }
+          }
+        });
+
+        function ensureModalInBody(modalEl) {
+          if (!modalEl) return;
+          // Si NO es hijo directo del <body>, muévelo para evitar padres ocultos/stacking
+          if (modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+          }
+        }
+
+
+        async function cargarPaises(idSeleccionado = null) {
+            try {
+
+                const response = await fetch(`${apiBase}/GetPaises`);               
+
+                if (!response.ok) {
+                    const errorText = await response.text(); // ✅ Solo si vas a usar text()
+                    throw new Error(`No se pudo obtener los datos del paciente. Código ${response.status}: ${errorText}`);
+                }
+
+                const paises = await response.json();
+                const select = document.getElementById("IdPais");
+
+                select.innerHTML = '<option value="">Seleccione</option>';
+                paises.forEach(p => {
+                    const option = document.createElement("option");
+                    option.value = p.id;
+                    option.textContent = p.nombre;
+                    if (idSeleccionado && p.id == idSeleccionado) option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Error al cargar países:", error);
+            }
+        }
+
+        async function cargarDepartamentos(idPais, idSeleccionado = null) {
+            try {
+
+                const response = await fetch(`${apiBase}/GetDepartamentos/${idPais}`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text(); // ✅ Solo si vas a usar text()
+                    throw new Error(`No se pudo obtener los datos del paciente. Código ${response.status}: ${errorText}`);
+                }
+
+                const departamentos = await response.json();
+                const select = document.getElementById("IdDepartamento");
+
+                select.innerHTML = '<option value="">Seleccione</option>';
+                departamentos.forEach(d => {
+                    const option = document.createElement("option");
+                    option.value = d.id;
+                    option.textContent = d.nombre;
+                    if (idSeleccionado && d.id == idSeleccionado) option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Error al cargar departamentos:", error);
+            }
+        }
+
+        async function cargarMunicipios(idPais, idDepartamentoParam, idSeleccionado = null) {
+            try {
+                
+                //console.log(`${apiBase}/GetMunicipios/${idPais}/${idDepartamentoParam}`);
+
+                if (!idPais || !idDepartamentoParam) {
+                    console.warn("Faltan datos para obtener municipios");
+                    return;
+                }
+
+                const response = await fetch(`${apiBase}/GetMunicipios/${idPais}/${idDepartamentoParam}`);
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Error ${response.status}: ${errorText}`);
+                }
+
+                const municipios = await response.json();
+                const select = document.getElementById("IdMunicipio");
+
+                select.innerHTML = '<option value="">Seleccione</option>';
+                municipios.forEach(m => {
+                    const option = document.createElement("option");
+                    option.value = m.id;
+                    option.textContent = m.nombre;
+                    if (idSeleccionado && m.id == idSeleccionado) option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Error al cargar municipios:", error);
+                Swal.fire("Error", "No se pudieron cargar los municipios", "error");
+            }
+        }
+
+
+        async function cargarZonas(idPais, idDepartamento, idMunicipio, idSeleccionado = null) {
+            try {
+                
+                //console.log(`${apiBase}/GetZonas/${idPais}/${idDepartamento}/${idMunicipio}`);
+
+                if (!idPais || !idDepartamento || !idMunicipio) {
+                    console.warn("Faltan datos para obtener municipios");
+                    return;
+                }
+
+                const response = await fetch(`${apiBase}/GetZonas/${idPais}/${idDepartamento}/${idMunicipio}`);
+
+                if (!response.ok) {
+                    const errorText = await response.text(); // ✅ Solo si vas a usar text()
+                    throw new Error(`No se pudo obtener los datos del paciente. Código ${response.status}: ${errorText}`);
+                }
+
+                const zonas = await response.json();
+                const select = document.getElementById("IdZona");                
+
+                select.innerHTML = '<option value="">Seleccione</option>';
+                zonas.forEach(z => {
+                    const option = document.createElement("option");
+                    option.value = z.id;
+                    option.textContent = z.nombre;
+                    if (idSeleccionado && z.id == idSeleccionado) option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Error al cargar zonas:", error);
+            }
+        }
+
+        async function cargarOpcionesPertenece(idSelect, idSeleccionado = null) {
+            try {
+                const response = await fetch(`${apiBase}/GetPacPerteneceTelefono`);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`No se pudo obtener las opciones. Código ${response.status}: ${errorText}`);
+                }
+
+                const opciones = await response.json();
+                const select = document.getElementById(idSelect);
+
+                // Limpia completamente el select
+                select.innerHTML = '';
+
+                // Agrega opción por defecto
+                const opcionDefault = document.createElement("option");
+                opcionDefault.value = "";
+                opcionDefault.textContent = "Seleccione";
+
+                const esNuloOVacio = !idSeleccionado || idSeleccionado === "0" || parseInt(idSeleccionado) === 0;
+                if (esNuloOVacio) {
+                    opcionDefault.selected = true;
+                }
+
+                select.appendChild(opcionDefault);
+
+                // Agrega las opciones
+                opciones.forEach(p => {
+                    const option = document.createElement("option");
+                    option.value = p.id;
+                    option.textContent = p.nombre;
+
+                    // Asegurarse de que solo se seleccione la opción exacta
+                    if (!esNuloOVacio && p.id == idSeleccionado) {
+                        option.selected = true;
+                    }
+
+                    select.appendChild(option);
+                });
+
+            } catch (error) {
+                console.error("Error al cargar opciones de pertenece:", error);
+            }
+        }
+
+
+        async function cargarUbicacionCompleta(idPais, idDepartamento, idMunicipio, idZona) {
+            try {
+                await cargarPaises(idPais); // Llenar select de países y seleccionar el actual
+
+                await cargarDepartamentos(idPais, idDepartamento); // Llenar departamentos por país
+
+                await cargarMunicipios(idPais, idDepartamento, idMunicipio); // Llenar municipios por país y depto
+
+                await cargarZonas(idPais, idDepartamento, idMunicipio, idZona); // Llenar zonas por país, depto y municipio
+
+            } catch (error) {
+                console.error("Error al cargar ubicación completa:", error);
+                Swal.fire("Error", "No se pudo cargar la ubicación del paciente", "error");
+            }
+        }
+
+
+        // Evento: Cuando cambia el país
+        document.getElementById("IdPais").addEventListener("change", async function () {
+            const idPais = this.value;
+
+            await cargarDepartamentos(idPais);
+            // Limpiar y reiniciar combos dependientes
+            document.getElementById("IdMunicipio").innerHTML = '<option value="">Seleccione</option>';
+            document.getElementById("IdZona").innerHTML = '<option value="">Seleccione</option>';
+        });
+
+        // Evento: Cuando cambia el departamento
+        document.getElementById("IdDepartamento").addEventListener("change", async function () {
+            const idPais = document.getElementById("IdPais").value;
+            const idDepto = this.value;
+
+            await cargarMunicipios(idPais, idDepto);
+            // Limpiar zona
+            document.getElementById("IdZona").innerHTML = '<option value="">Seleccione</option>';
+        });
+
+        // Evento: Cuando cambia el municipio
+        document.getElementById("IdMunicipio").addEventListener("change", async function () {
+            const idPais = document.getElementById("IdPais").value;
+            const idDepto = document.getElementById("IdDepartamento").value;
+            const idMuni = this.value;
+
+            await cargarZonas(idPais, idDepto, idMuni);
+        });
+
+        // Función segura para cerrar el modal y limpiar residuos
+        function cerrarModalEditarPaciente() {
+            const modalElement = document.getElementById("modalEditarPaciente");
+            const modal = bootstrap.Modal.getInstance(modalElement);
+            if (modal) modal.hide();
+
+            // 🔄 Limpieza manual en caso de error
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = 'auto';
+
+            const backdrop = document.querySelector('.modal-backdrop');
+            if (backdrop) backdrop.remove();
+        }
+
+        // Asociar el botón al cierre del modal
+        document.getElementById("btnCerrarModal").addEventListener("click", cerrarModalEditarPaciente);
+
+        // Limpieza adicional si el usuario cierra desde la "X" del modal o por fuera del fondo
+        document.getElementById('modalEditarPaciente').addEventListener('hidden.bs.modal', function () {
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = 'auto';
+
+            const backdrop = document.querySelector('.modal-backdrop');
+            if (backdrop) backdrop.remove();
+        });
+
+        async function guardarDatosPaciente() {
+            const idPaciente = document.getElementById("idpaciente")?.value ||
+                                document.getElementById("idpaciente")?.textContent?.trim();
+
+            const paciente = {
+                idPaciente: parseInt(idPaciente) || null,
+
+                nhc: document.getElementById("NHC")?.value?.trim() || "",
+                direccion: document.getElementById("Direccion")?.value?.trim() || "",
+                observaciones: document.getElementById("Observaciones")?.value?.trim() || "",
+
+                entregoDPI: document.getElementById("EntregoDPI")?.checked ? "S" : "N",
+
+                idPais: parseInt(document.getElementById("IdPais")?.value) || null,
+                idDepartamento: parseInt(document.getElementById("IdDepartamento")?.value) || null,
+                idMunicipio: parseInt(document.getElementById("IdMunicipio")?.value) || null,
+                idZona: parseInt(document.getElementById("IdZona")?.value) || null,
+
+                telefono1: document.getElementById("Telefono1")?.value?.trim() || "",
+                telefono2: document.getElementById("Telefono2")?.value?.trim() || "",
+                telefono3: document.getElementById("Telefono3")?.value?.trim() || "",
+                telefono4: document.getElementById("Telefono4")?.value?.trim() || "",
+
+                perteneceTelefono1: document.getElementById("PerteneceTelefono1")?.value?.trim() || "",
+                perteneceTelefono2: document.getElementById("PerteneceTelefono2")?.value?.trim() || "",
+                perteneceTelefono3: document.getElementById("PerteneceTelefono3")?.value?.trim() || "",
+                perteneceTelefono4: document.getElementById("PerteneceTelefono4")?.value?.trim() || "",
+
+                conoceTXTelefono1: document.getElementById("ConoceTXTelefono1")?.checked ? "SI" : "NO",
+                conoceTXTelefono2: document.getElementById("ConoceTXTelefono2")?.checked ? "SI" : "NO",
+                conoceTXTelefono3: document.getElementById("ConoceTXTelefono3")?.checked ? "SI" : "NO",
+                conoceTXTelefono4: document.getElementById("ConoceTXTelefono4")?.checked ? "SI" : "NO"
+            };
+
+            try {
+                //console.log("Datos enviados:", paciente);
+
+                const response = await fetch(`${apiBase}/GuardarDatosPacienteTS`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(paciente)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    Swal.fire("Éxito", result.mensaje, "success").then(() => {
+                         
+                    });
+                    cerrarModalEditarPaciente(); // tu función personalizada
+                    await refrescarResumenPacienteTrasGuardar();
+                } else {
+                    throw new Error(result.message || "Error inesperado");
+                }
+            } catch (error) {
+                console.error("Error al guardar datos del paciente:", error);
+                Swal.fire("Error", "No se pudieron guardar los datos del paciente", "error");
+            }
+        }
+
+        async function refrescarResumenPacienteTrasGuardar() {
+          try {
+            // Tomamos el NHC recién guardado (del modal).
+            // Si no hubiera, caemos al NHC mostrado o al input de búsqueda.
+            const nhcNuevo =
+              document.getElementById("NHC")?.value?.trim() ||
+              document.getElementById("nhcPaciente")?.textContent?.trim() ||
+              document.getElementById("nhcInput")?.value?.trim();
+
+            if (!nhcNuevo) return;
+
+            const resp = await fetch(`${apiBase}/ObtenerPacienteYMedico?nhc=${encodeURIComponent(nhcNuevo)}`);
+            if (!resp.ok) throw new Error(await resp.text());
+            const data = await resp.json();
+
+            if (!data || !data.paciente) return;
+
+            const p = data.paciente;
+
+            // Repintamos SOLO la tarjeta de datos del paciente (mismos campos que en "Buscar")
+            document.getElementById("datosPaciente").style.display = "block";
+            document.getElementById("idpaciente").textContent = p.idpaciente;
+            document.getElementById("nhcPaciente").textContent = p.nhc;
+            document.getElementById("nombrePaciente").textContent = `${p.nombre} ${p.apellido}`;
+            document.getElementById("fechaNacimiento").textContent = formatearFecha(p.fechaNacimiento);
+            document.getElementById("edadPaciente").textContent = p.edad;
+            document.getElementById("dpiPaciente").textContent = p.dpi;
+            document.getElementById("telefonoPaciente").textContent = p.telefono;
+            document.getElementById("entregoDpiPaciente").textContent = p.entregoDpi === "S" ? "Sí" : "No";
+            document.getElementById("medicoAsignadoPaciente").textContent = p.nombreMedico || "(Sin asignar)";
+            document.getElementById("direccionPaciente").textContent = p.direccion;
+            document.getElementById("observacionesPaciente").textContent = p.observaciones || "(Sin observaciones)";
+          } catch (e) {
+            console.error('No se pudo refrescar la ficha del paciente:', e);
+            // Silencioso para no molestar al usuario si el refresco falla
+          }
+        }
+
+
+        async function refrescarInfoCita(idPaciente, opciones) {
+            const idEspecialidad = document.getElementById("cohorteSelect").value || null;
+            const fechaBase = opciones.fechaBase;
+            //document.getElementById("fecha").value = fechaBase;
+            let data = opciones.datosCohorte || null;
+
+            console.log("data recibida InfoCita: ", data)
+            // 1️ Si no recibimos data desde onchange, hacemos fetch normal
+            if (!data) {
+                const response = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
+                if (!response.ok) throw new Error("No se pudo obtener la información de la cita.");
+                data = await response.json();
+            }
+            //debugger
+            // 2️ Cargar médico de cohorte y select de médicos
+            const medicoCohorteBox = document.getElementById("medicoCohortePaciente");
+            const medicoSelect = document.getElementById("medicoSelect");
+
+            //console.log("Medico cohorte: ", data.medicoCohorte)
+            medicoCohorteBox.textContent = data.medicocohorte?.nombreCortoMedico || "(Sin cohorte)";
+            medicoSelect.innerHTML = "";
+
+            if (data.medicos && data.medicos.length > 0) {
+                data.medicos.forEach(m => {
+                    const opt = document.createElement("option");
+                    opt.value = m.idMedico;
+                    opt.textContent = m.nombre;
+                    medicoSelect.appendChild(opt);
+                });
+            }
+
+            // 3 Lista de citas + foco (NO usar data.cita suelto)
+            const citas = Array.isArray(data.citas) ? data.citas
+              : [];
+            window.__citasCohorte = citas;
+            window.__citaIndex = 0;
+
+            const citaFoco = getCitaActual();
+
+            // 4 Selección inicial de médico: prioriza la cita en foco
+            // Si el usuario ya seleccionó un médico manualmente, respetarlo
+            // -------------------------
+            // Selección de médico inicial
+            // -------------------------
+            let seleccionado = false;
+
+            if (opciones && opciones.idMedicoSeleccionado != null &&
+                optionExists(medicoSelect, opciones.idMedicoSeleccionado)) {
+                medicoSelect.value = String(opciones.idMedicoSeleccionado);
+                seleccionado = true;
+
+            } else if (citaFoco && citaFoco.idMedico != null &&
+                        optionExists(medicoSelect, citaFoco.idMedico)) {
+                medicoSelect.value = String(citaFoco.idMedico);
+                seleccionado = true;
+
+            } else if (data?.medicocohorte?.idMedicoAsignado != null &&
+                        optionExists(medicoSelect, data.medicocohorte.idMedicoAsignado)) {
+                // compatibilidad con tu backend (objeto medicocohorte)
+                medicoSelect.value = String(data.medicocohorte.idMedicoAsignado);
+                seleccionado = true;
+
+            } else if (data?.idMedicoCohorte != null &&
+                        optionExists(medicoSelect, data.idMedicoCohorte)) {
+                // por si también envías idMedicoCohorte suelto
+                medicoSelect.value = String(data.idMedicoCohorte);
+                seleccionado = true;
+            }
+
+            // Fallback seguro: mantener selección actual si es válida o tomar la primera opción con valor
+            if (!seleccionado) {
+                if (!optionExists(medicoSelect, medicoSelect.value)) {
+                const firstValid = Array.from(medicoSelect.options)
+                    .find(o => o.value && !o.disabled);
+                if (firstValid) medicoSelect.value = firstValid.value;
+                }
+            }
+
+            // 5 Tarjeta de citas existentes (lista paginada 1x1)
+            if (citas.length > 0) {
+                // opcional: sincronizar el input con la cita en foco
+                document.getElementById("fechaCita").value = citaFoco?.fecha || document.getElementById("fechaCita").value;
+
+                renderCitaEnTarjeta();
+                updateCitaPagerUI();
+                document.getElementById("citaExistenteCard").style.display = "block";
+            } else {
+                document.getElementById("citaExistenteCard").style.display = "none";
+                document.getElementById("tdIdCita").textContent = "";
+                document.getElementById("tdFechaCita").textContent = "";
+                document.getElementById("tdHoraCita").textContent = "";
+                document.getElementById("tdIDMedicoCita").textContent = "";
+                document.getElementById("tdMedicoCita").textContent = "";
+            }
+
+            // 6 Mostrar la sección de cita
+            document.getElementById("datosCita").style.display = "block";
+
+            // 🔧 Asegurar controles de paginación en la tarjeta (una sola vez)
+            const cardBody = document.querySelector("#citaExistenteCard .card-body");
+            if (cardBody && !document.getElementById("citaPagerRow")) {
+                const pager = document.createElement("div");
+                pager.id = "citaPagerRow";
+                pager.className = "cita-pager d-flex justify-content-between align-items-center mt-2";
+                pager.innerHTML = `
+                  <div class="small text-muted" id="citaPagerInfo"></div>
+                  <div class="d-flex align-items-center">
+                    <button id="btnCitaPrev" type="button" class="btn btn-secondary">&laquo; Anterior</button>
+                    <span id="citaPagerCount" class="count-pill mx-2">1/1</span>
+                    <button id="btnCitaNext" type="button" class="btn btn-secondary">Siguiente &raquo;</button>
+                  </div>
+                `;
+                cardBody.appendChild(pager);
+
+                // Eventos
+                document.getElementById("btnCitaPrev").addEventListener("click", async () => {
+                    if (!(window.__citasCohorte && window.__citaIndex > 0)) return;
+
+                    window.__citaIndex--;
+                    renderCitaEnTarjeta();
+                    updateCitaPagerUI();
+
+                    const foco = getCitaActual();
+                    if (foco && foco.fecha) {
+                    const input = document.getElementById("fechaCita");
+                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
+
+                    // sincroniza médico del foco
+                    setMedicoFocoDesdeCita(foco);
+
+                    window.__preferirFechaInput = true;       // prioriza el input como fuente
+                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
+                    }
+                });
+
+                document.getElementById("btnCitaNext").addEventListener("click", async () => {
+                    if (!(window.__citasCohorte && window.__citaIndex < window.__citasCohorte.length - 1)) return;
+
+                    window.__citaIndex++;
+                    renderCitaEnTarjeta();
+                    updateCitaPagerUI();
+
+                    const foco = getCitaActual();
+                    if (foco && foco.fecha) {
+                    const input = document.getElementById("fechaCita");
+                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
+
+                    // sincroniza médico del foco
+                    setMedicoFocoDesdeCita(foco);
+
+                    window.__preferirFechaInput = true;       // prioriza el input como fuente
+                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
+                    }
+                });
+            }
+
+            if (!window.__vistaHorarios) {
+              window.__vistaHorarios = 'uno-medico';
+            }
+            setTituloHorarios('uno-medico');
+            document.getElementById('tablaHorarios')?.removeAttribute('data-view');
+
+            // 6️⃣ Recalcular y renderizar horarios del médico seleccionado
+            const fechas = await obtenerDiasHabilesDesde(fechaBase, 5, 5);
+            const idMedico = medicoSelect.value;
+
+            const horariosResponse = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    idMedico: idMedico,
+                    idEspecialidad: parseInt(idEspecialidad),
+                    fechas: fechas.map(f => ({
+                        fecha: parseFechaSinHora(f.fecha),
+                        estado: f.estado
+                    }))
+                })
+            });
+
+            const horariosActualizados = await horariosResponse.json();
+            //debugger
+
+
+            if (window.__vistaHorarios === 'todos-semanal') {
+                await cargarDisponibilidadTodos(fechaBase);           // vuelve a pintar la vista "todos (semana)"
+            } else if (window.__vistaHorarios === 'todos-dia') {
+                await cargarHorarioTodosMedicosConFecha(fechaBase);   // vuelve a pintar "todos (un día)"
+            } else {
+                await renderHorarios(horariosActualizados);           // 1 médico (semana)
+            }
+
+        }
+
+        function updateCitaPagerUI() {
+            const total = Array.isArray(window.__citasCohorte) ? window.__citasCohorte.length : 0;
+            const idx   = Number.isInteger(window.__citaIndex) ? window.__citaIndex : 0;
+
+            const prev  = document.getElementById('btnCitaPrev');
+            const next  = document.getElementById('btnCitaNext');
+            const pill  = document.getElementById('citaPagerCount');
+            const info  = document.getElementById('citaPagerInfo');
+
+            if (pill) pill.textContent = total ? `${idx + 1}/${total}` : '0/0';
+            if (info) info.textContent = total ? `Total de citas: ${total}` : 'Sin citas próximas';
+
+            if (prev) {
+            prev.disabled = (idx <= 0);
+            prev.classList.toggle('disabled', prev.disabled);
+            }
+            if (next) {
+            next.disabled = (idx >= total - 1);
+            next.classList.toggle('disabled', next.disabled);
+            }
+        }
+
+        function setMedicoFocoDesdeCita(cita) {
+            if (!cita) return;
+            const sel = document.getElementById('medicoSelect');
+            if (!sel) return;
+
+            const id = cita.idMedico != null ? String(cita.idMedico) : "";
+            if (!id) return;
+
+            // ¿Ya existe en el <select>?
+            let opt = Array.from(sel.options).find(o => o.value === id);
+            if (!opt) {
+            // opcional: insertar si no vino en la lista (p.ej. cita con médico histórico)
+            opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = cita.nombreMedico || `Médico #${id}`;
+            sel.prepend(opt);
+            }
+
+            // Seleccionar SIN disparar 'change'
+            sel.value = id;
+        }
+
+
+        function renderCitaEnTarjeta() {
+            const lista = window.__citasCohorte || [];
+            const i = window.__citaIndex || 0;
+            const card = document.getElementById("citaExistenteCard");
+
+            if (!lista.length) {
+            if (card) card.style.display = "none";
+            return;
+            }
+            const c = lista[i];
+
+            // Llenar campos
+            document.getElementById("tdIdCita").textContent = c.idCita ?? "";
+            document.getElementById("tdFechaCita").textContent = c.fecha ?? "";
+            document.getElementById("tdHoraCita").textContent = c.hora ?? "";
+            document.getElementById("tdIDMedicoCita").textContent = c.idMedico ?? "";
+            document.getElementById("tdMedicoCita").textContent = c.nombreMedico ?? "";
+
+            // Paginación
+            const info = document.getElementById("citaPagerInfo");
+            if (info) info.textContent = `${i + 1} / ${lista.length}`;
+
+            const prev = document.getElementById("btnCitaPrev");
+            const next = document.getElementById("btnCitaNext");
+            if (prev) prev.disabled = (i === 0);
+            if (next) next.disabled = (i >= lista.length - 1);
+
+            if (card) card.style.display = "block";
+        }
+
+        function getCitaActual() {
+            const lista = Array.isArray(window.__citasCohorte) ? window.__citasCohorte : [];
+            const idx = Number.isInteger(window.__citaIndex) ? window.__citaIndex : 0;
+            return lista[idx] || null;
+        }
+
+        function optionExists(select, value) {
+          return Array.from(select?.options || [])
+            .some(opt => String(opt.value) === String(value));
+        }
+
+
+        document.addEventListener('click', async (e) => {
+            const btn = e.target.closest('#btnVerHorariosMedicos');
+            if (!btn) return;
+
+            if (window.__limpiezaEnCurso) return;
+            window.__modoVerMedicosActivo = true;
+
+            //const fechaBase = obtenerFechaTrabajo();
+            await cargarHorarioTodosMedicos();
+                        
+        });
+
+        // Wrapper para "todos los médicos en un día" respetando tu función actual.
+        // Solo coloca la fecha en el input y llama a tu función existente.
+        async function cargarHorarioTodosMedicosConFecha(fechaISO) {
+          const input = document.getElementById('fechaCita');
+          if (input && fechaISO) input.value = fechaISO;
+          await cargarHorarioTodosMedicos();
+        }
+
+        async function cargarHorarioTodosMedicos(){
+            const idEspecialidad = parseInt(document.getElementById("cohorteSelect").value || "0");
+            const fecha = document.getElementById("fechaCita").value;
+            window.__modoVerMedicosActivo = true;
+            document.getElementById('tablaHorarios')?.setAttribute('data-view', 'todosMedicos');
+
+            setTituloHorarios('todos-dia');
+            window.__vistaHorarios = 'todos-dia';
+
+            console.log("[Horarios por médico] usando fecha:", fecha);
+
+            // Ocultamos la tabla anterior
+            const contAnterior = document.getElementById("tablaHorarios");
+            if (contAnterior) contAnterior.style.display = "none";
+
+            const horariosContainer = document.getElementById("horariosContainer");
+            if (horariosContainer) horariosContainer.style.display = "none";
+
+            const contMedicoDia = document.getElementById("contenedorHorariosMedicos");
+            if (contMedicoDia) contMedicoDia.style.display = "block";
+
+            if (!idEspecialidad) {
+                Swal.fire("Atención", "Seleccione una especialidad primero.", "warning");
+                return;
+            }
+            if (!fecha) {
+                Swal.fire("Atención", "Seleccione una fecha.", "warning");
+                return;
+            }
+
+            const contenedor = document.getElementById("contenedorHorariosMedicos");
+            contenedor.innerHTML = "<p>Cargando horarios...</p>";
+
+            try {
+                const response = await fetch(`${apiBase}/HorariosPorMedicoDia?idEspecialidad=${idEspecialidad}&fecha=${fecha}`);
+                if (!response.ok) throw new Error("Error al obtener los horarios");
+                const data = await response.json();
+
+                const medicos = data.medicos || [];
+                const tabla = data.tabla || [];
+
+                //console.log("Respuesta del backend:", data);
+                //console.log("Medicos:", medicos);
+
+                // Construimos la tabla
+                const table = document.createElement("table");
+                table.className = "table table-bordered table-striped table-hover";
+
+                // Header
+                const thead = document.createElement("thead");
+                const headerRow = document.createElement("tr");
+                const thHorario = document.createElement("th");
+                thHorario.textContent = "Horarios";
+                headerRow.appendChild(thHorario);
+
+                // Adaptado: medicos son strings
+                medicos.forEach(nombre => {
+                    const th = document.createElement("th");
+                    th.textContent = nombre; // directamente el string
+                    headerRow.appendChild(th);
+                });
+
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+
+                // Body
+                const tbody = document.createElement("tbody");
+                tabla.forEach(fila => {
+                    const tr = document.createElement("tr");
+
+                    const tdHorario = document.createElement("td");
+                    tdHorario.textContent = fila.horario;
+                    tr.appendChild(tdHorario);
+
+                    // Aseguramos que haya celda por cada médico
+                    for (let i = 0; i < medicos.length; i++) {
+                        const td = document.createElement("td");
+                        let celda = fila.celdas[i];
+
+                        // Si no existe la celda para este médico, creamos una de estado "Bloqueado"
+                        if (!celda) {
+                            celda = { estado: "Bloqueado", idHorario: fila.idHorario };
+                        }
+
+                        const btn = document.createElement("button");
+                        btn.type = "button";
+                        btn.className = "btn btn-sm w-100";
+
+                        // Configurar botón según estado
+                        switch ((celda.estado || celda.Estado || "").toLowerCase()) {
+                            case "disponible":
+                                btn.classList.add("btn-outline-success");
+                                btn.textContent = "Disponible";
+                                btn.setAttribute("data-id-medico", celda.idMedico);
+                                btn.setAttribute("data-id-horario", fila.idHorario);
+                                btn.setAttribute("data-fecha", fecha);
+                                btn.setAttribute("data-hora", fila.horario);
+                                btn.setAttribute("data-json-medicos", JSON.stringify(medicos));
+                                // Estilos personalizados para verde claro con texto contrastante
+                                btn.style.backgroundColor = "#d4edda";
+                                btn.style.color = "#155724";
+                                btn.style.border = "1px solid #c3e6cb";
+                                btn.style.fontWeight = "bold";
+                                btn.addEventListener("mouseenter", () => {
+                                    btn.style.backgroundColor = "#28a745"; // verde más oscuro
+                                    btn.style.color = "#fff";
+                                });
+                                btn.addEventListener("mouseleave", () => {
+                                    btn.style.backgroundColor = "#d4edda"; // verde claro
+                                    btn.style.color = "#155724";
+                                });
+                                break;
+                            case "ocupado":
+                                btn.classList.add("btn-warning");
+                                btn.textContent = "Ocupado";
+                                btn.disabled = true;
+                                break;
+                            case "bloqueado":
+                                btn.classList.add("btn-danger");
+                                btn.textContent = "Bloqueado";
+                                btn.disabled = true;
+                                break;
+                            case "no disponible":
+                                btn.classList.add("btn-secondary");
+                                btn.textContent = "No disponible";
+                                btn.disabled = true;
+                                break;
+                            default:
+                                btn.classList.add("btn-danger");
+                                btn.textContent = "Bloqueado";
+                                btn.disabled = true;
+                                break;
+                        }
+
+                        td.appendChild(btn);
+                        tr.appendChild(td);
+                    }
+
+                    tbody.appendChild(tr);
+                });
+
+                table.appendChild(tbody);
+
+                // Limpiar y agregar la tabla
+                contenedor.innerHTML = "";
+                contenedor.appendChild(table);
+
+                const meta = document.getElementById('metaHorariosTodos');
+                if (meta) meta.textContent = fecha;
+
+                // Eventos para botones disponibles
+                contenedor.querySelectorAll("button.btn-outline-success").forEach(button => {
+                    button.addEventListener("click", async function () {
+                        const idPaciente = document.getElementById("idpaciente").textContent;
+                        const nhc = document.getElementById("nhcInput").value;
+                        const usuarioRegistro = '@(User?.Identity?.Name ?? "anonimo")';
+                        const idHorario = parseInt(this.getAttribute("data-id-horario"));
+                        const fecha = this.getAttribute("data-fecha");
+                        const hora = this.getAttribute("data-hora");
+                        const jsonMedicos = JSON.parse(this.getAttribute("data-json-medicos"));
+
+                        // Ahora obtenemos idMedico según el índice de la celda en la fila
+                        const td = this.parentElement;
+                        const indexMedico = Array.from(td.parentElement.children).indexOf(td) - 1; // -1 porque la primera columna es horario
+                        const idMedico = indexMedico + 1; // Aquí adaptas según tu lógica real de idMedico
+                        const idEspecialidad = parseInt(document.getElementById("cohorteSelect").value || "0");
+                        const idCita = document.getElementById("tdIdCita").textContent || null;
+
+                        // Validar fecha
+                        //console.log ("inicia validacion de fecha: ", fecha)
+                        //console.log ("inicia validacion de hora: ", hora)
+                        const resultado = validarFechaHoraCita(fecha, hora);
+                        window.__modoVerMedicosActivo = true;
+                        if (!resultado.valido) {
+                            await Swal.fire({
+                                icon: 'warning',
+                                title: 'Fecha inválida',
+                                text: resultado.mensaje,
+                                confirmButtonColor: '#606eb2'
+                            });
+                            return;
+                        }
+
+                        const nombreMedico = jsonMedicos[indexMedico] || "Médico";
+                        //fecha = obtenerFechaTrabajo();
+
+                        const confirmado = await confirmarAgendarCita(fecha, hora, nombreMedico, 'T');
+                        if (!confirmado) return;
+
+                        const body = {
+                            idCita: idCita || null,
+                            nhc,
+                            idMedico: parseInt(this.getAttribute("data-id-medico")),
+                            fecha,
+                            idHorario: parseInt(this.getAttribute("data-id-horario")),
+                            usuarioRegistro,
+                            idEspecialidad
+                        };
+
+                        try {
+                            const response = await fetch(`${apiBase}/GuardarCita`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(body)
+                            });
+
+                            if (response.ok) {
+                                const data = await response.json();
+                                await Swal.fire({
+                                    icon: 'success',
+                                    title: 'Cita guardada',
+                                    text: data.mensaje,
+                                    confirmButtonColor: '#606eb2'
+                                });
+                                await refrescarInfoCita(idPaciente, { modo: 'multiMedico', fechaBase: fecha });
+                            } else {
+                                const error = await response.text();
+                                await Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error al guardar la cita',
+                                    text: error,
+                                    confirmButtonColor: '#606eb2'
+                                });
+                            }
+                        } catch (error) {
+                            await Swal.fire({
+                                icon: 'error',
+                                title: 'Error de conexión',
+                                text: error.message || error,
+                                confirmButtonColor: '#606eb2'
+                            });
+                        }
+                    });
+                });
+
+            } catch (error) {
+                console.error(error);
+                Swal.fire("Error", "No se pudieron cargar los horarios.", "error");
+                contenedor.innerHTML = "";
+            }
+        }
+
+
+        function obtenerIdMedicoSeleccionado(medicosFila, jsonMedicos) {
+            const lista = JSON.parse(jsonMedicos);
+            // Suponiendo que medicosFila es un índice de la columna del botón
+            return lista[medicosFila].IdMedico;
+        }
+
+        // Cuenta default 0 si no existe
+        function seleccionarMedicoConMenosCitas(medicosDisponibles, cargasPorMedico) {
+          if (!Array.isArray(medicosDisponibles) || medicosDisponibles.length === 0) return null;
+          let elegido = null;
+          let min = Infinity;
+          for (const rawId of medicosDisponibles) {
+            const id = String(rawId).trim();
+            const c = Number((cargasPorMedico && cargasPorMedico[id]) ?? 0);
+            if (c < min || (c === min && (elegido === null || id < elegido))) {
+              elegido = id; min = c;
+            }
+          }
+          return elegido;
+        }
+
+        async function obtenerCargasPorMedico(fecha, idEspecialidad) {
+          const resp = await fetch(`${apiBase}/CitasPorMedico`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fecha, idEspecialidad: isNaN(idEspecialidad) ? null : idEspecialidad })
+          });
+          if (!resp.ok) throw new Error(await resp.text());
+          const data = await resp.json(); // { cargas: { "101": 3, "102": 1, ... } }
+          return data.cargas || {};
+        }
+
+        // Flag global para suprimir lógica reactiva durante la limpieza
+        window.__limpiezaEnCurso = false;
+
+        // Conecta el botón Limpiar
+        document.addEventListener('DOMContentLoaded', () => {
+          const btn = document.getElementById('btnLimpiar');
+          if (btn) btn.addEventListener('click', limpiarPantallaCitas);
+        });
+
+        async function limpiarPantallaCitas() {
+          window.__limpiezaEnCurso = true;
+
+          // 0) Cerrar/disponer tooltips activos (Bootstrap 5)
+          try {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+              const tip = bootstrap.Tooltip.getInstance(el);
+              if (tip) tip.dispose();
+            });
+          } catch (_) {}
+
+          // 1) Inputs y selects (sin disparar 'change')
+          safeSetValue('nhcInput', '');
+          safeSetValue('fechaCita', '');        // input date
+
+          clearSelect('medicoSelect');          // <select> del médico de la cita
+          clearSelect('cohorteSelect');         // cohorte/especialidad
+
+          // 2) Datos de paciente (textos)
+          safeSetText('idpaciente', '');
+          safeSetText('nhcPaciente', '');
+          safeSetText('nombrePaciente', '');
+          safeSetText('fechaNacimiento', '');
+          safeSetText('edadPaciente', '');
+          safeSetText('dpiPaciente', '');
+          safeSetText('telefonoPaciente', '');
+          safeSetText('entregoDpiPaciente', '');
+          safeSetText('medicoAsignadoPaciente', '');
+          safeSetText('direccionPaciente', '');
+          safeSetText('observacionesPaciente', '');
+
+          // 3) Tarjeta “Cita existente”
+          safeSetText('tdIdCita', '');
+          safeSetText('tdFechaCita', '');
+          safeSetText('tdHoraCita', '');
+          safeSetText('tdIDMedicoCita', '');
+          safeSetText('tdMedicoCita', '');
+
+          // 4) Contenedores/tablas (ocultar + vaciar donde aplica)
+          hideEl('datosPaciente');             // card de paciente
+          hideEl('cohorteContainer');          // select cohorte
+          hideEl('datosCita');                 // bloque de datos de la cita
+          hideEl('citaExistenteCard');         // card de cita existente
+          hideEl('procesandoHorarios');        // alerta de procesamiento
+          hideEl('tablaHorarios');             // wrapper disponibilidad semanal
+
+          clearHtml('horariosContainer');      // tabla principal
+          clearHtml('contenedorHorariosMedicos'); // horarios por médico
+
+          // 5) Scroll arriba (opcional)
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+
+          window.__limpiezaEnCurso = false;
+
+            window.__vistaHorarios = null;
+            window.__preferirFechaInput = false;
+            document.getElementById('tablaHorarios')?.removeAttribute('data-view');
+
+          // 6) Feedback final
+          try {
+            await Swal.fire({
+              icon: 'success',
+              title: 'Limpieza completa',
+              text: 'Limpieza de datos correcta, puede continuar.',
+              confirmButtonColor: '#606eb2'
+            });
+          } catch (_) {}
+        }
+
+        // ---------- helpers seguros (NO emiten 'change') ----------
+        function safeSetValue(id, value) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.value = value;
+        }
+
+        function clearSelect(id) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.innerHTML = '';   // sin opciones
+          el.value = '';       // valor vacío
+        }
+
+        function safeSetText(id, text) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = text;
+        }
+
+        function hideEl(id) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.style.display = 'none';
+        }
+
+        function clearHtml(id) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.innerHTML = '';
+        }
+
+        // Normaliza fechas de la UI a 'yyyy-MM-dd' (acepta 'yyyy-MM-dd', 'dd-MM-yyyy', 'dd/MM/yyyy')
+        function __parseFechaUI_aISO(s) {
+          if (!s) return "";
+          s = String(s).trim();
+          if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; // yyyy-MM-dd
+
+          const m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); // dd-MM-yyyy o dd/MM/yyyy
+          if (m) {
+            const d = m[1].padStart(2,'0'), M = m[2].padStart(2,'0'), y = m[3];
+            return `${y}-${M}-${d}`;
+          }
+          return "";obtenerFechaTrabajo
+        }
+
+        /**
+         * Devuelve la fecha de trabajo para consultas:
+         * 1) Si el input #fechaCita tiene valor -> lo usa (prioridad)
+         * 2) Si no, usa el texto de #tdFechaCita (cita existente) normalizado a ISO
+         */
+        function obtenerFechaTrabajo() {
+          const input = document.getElementById('fechaCita');
+          const td    = document.getElementById('tdFechaCita');
+
+          // si el usuario cambió el input, o si hay valor en el input → úsalo
+          const desdeInput = input && input.value && input.value.trim();
+          if (window.__preferirFechaInput || desdeInput) {
+            return input.value.trim(); // ya viene yyyy-MM-dd
+          }
+
+          // si no, usa la de la tarjeta de cita existente
+          const desdeTD = (td && td.textContent) ? td.textContent.trim() : "";
+          return __parseFechaUI_aISO(desdeTD);
+        }
+
+        function setTituloHorarios(tipo) {
+          const map = {
+            'uno-medico'   : 'Disponibilidad Semanal',             // 1 médico (ventana de ±5 días)
+            'todos-semanal': 'Disponibilidad de Todos',            // todos los médicos (ventana)
+            'todos-dia'    : 'Disponibilidad de Todos los médicos' // todos los médicos en un día
+          };
+          const el = document.getElementById('tituloHorarios');
+          if (el) el.textContent = map[tipo] || String(tipo || 'Disponibilidad');
+        }
+
+        async function refrescarVistaActual(fechaISO) {
+          console.debug('refrescarVistaActual', { vista: window.__vistaHorarios, fechaISO });
+          switch (window.__vistaHorarios) {
+            case 'uno-medico': {
+              const idMedico = document.getElementById('medicoSelect').value;
+              if (!validarSeleccionMedicoYFecha(fechaISO, idMedico)) return;
+              await cargarHorariosDesde(fechaISO, idMedico);
+              break;
+            }
+            case 'todos-semanal': {
+              await cargarDisponibilidadTodos(fechaISO);
+              break;
+            }
+            case 'todos-dia': {
+              await cargarHorarioTodosMedicosConFecha(fechaISO);
+              break;
+            }
+            default:
+              break;
+          }
+        }
+
+
+
+    </script>
+}
+
+

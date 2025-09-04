@@ -1,0 +1,34 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.Medico
+
+@{
+    ViewData["Title"] = "Delete";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-user-md"></i> Eliminar Médico
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <h4>¿Estás seguro de que deseas eliminar este registro?</h4>
+        <hr />
+        <dl class="row">
+            <dt class="col-sm-2">@Html.DisplayNameFor(model => model.Nombre)</dt>
+            <dd class="col-sm-10">@Html.DisplayFor(model => model.Nombre)</dd>
+            <dt class="col-sm-2">@Html.DisplayNameFor(model => model.NombreCorto)</dt>
+            <dd class="col-sm-10">@Html.DisplayFor(model => model.NombreCorto)</dd>
+            <dt class="col-sm-2">@Html.DisplayNameFor(model => model.ColorCohorte)</dt>
+            <dd class="col-sm-10">@Html.DisplayFor(model => model.ColorCohorte)</dd>
+            <dt class="col-sm-2">@Html.DisplayNameFor(model => model.EstatusMedico)</dt>
+            <dd class="col-sm-10">@Html.DisplayFor(model => model.EstatusMedico)</dd>
+        </dl>
+
+        <form asp-action="Delete">
+            <input type="hidden" asp-for="IdMedico" />
+            <button type="submit" class="btn btn-danger" style="border-radius: 5px;">Eliminar</button>
+            <a asp-action="Index" class="btn btn-secondary" style="border-radius: 5px;">Volver a la lista</a>
+        </form>
+    </div>
+</div>

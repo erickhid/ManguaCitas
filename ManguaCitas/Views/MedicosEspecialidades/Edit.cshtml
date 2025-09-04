@@ -1,0 +1,40 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.MedicoEspecialidad
+@{
+    ViewData["Title"] = "Editar Asignación";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-edit me-2"></i> Editar Asignación de Especialidad</h5>
+        </div>
+        <div class="card-body">
+            <form asp-action="Edit">
+                <input type="hidden" asp-for="IdMedicoEspecialidad" />
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                <div class="mb-3">
+                    <label asp-for="IdMedico" class="form-label">Médico</label>
+                    <select asp-for="IdMedico" class="form-select" asp-items="ViewBag.IdMedico"></select>
+                    <span asp-validation-for="IdMedico" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="IdEspecialidad" class="form-label">Especialidad</label>
+                    <select asp-for="IdEspecialidad" class="form-select" asp-items="ViewBag.IdEspecialidad"></select>
+                    <span asp-validation-for="IdEspecialidad" class="text-danger"></span>
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" asp-for="Activo" />
+                    <label class="form-check-label" asp-for="Activo">Activo</label>
+                </div>
+
+                <button type="submit" class="btn text-white" style="background-color: #606eb2;">
+                    <i class="fas fa-save me-1"></i> Guardar
+                </button>
+                <a asp-action="Index" class="btn btn-secondary ms-2">Cancelar</a>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,7 @@
+﻿@model ManguaCitas.Models.Menu.MenuItemFormVM
+@{
+    ViewData["Title"] = "Editar Menú";
+}
+<h4>@ViewData["Title"]</h4>
+<hr />
+@await Html.PartialAsync("_Form", Model)

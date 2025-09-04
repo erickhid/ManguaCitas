@@ -1,0 +1,50 @@
+﻿@model IEnumerable<ManguaCitas.ViewModels.BloqueoSubBloqueViewModel>
+
+@{
+    ViewData["Title"] = "Bloqueos de Sub-Bloques";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5><i class="fas fa-ban me-2"></i> Bloqueos de Sub-Bloques</h5>
+            <a asp-action="Create" class="btn btn-success btn-sm float-end">
+                <i class="fas fa-plus-circle"></i> Nuevo Bloqueo
+            </a>
+        </div>
+        <div class="card-body">
+            <table class="table table-striped table-bordered">
+                <thead class="table-primary">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Hora Inicio - Hora Fin</th>
+                        <th>Motivo</th>
+                        <th>Usuario Crea</th>
+                        <th>Fecha Crea</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model)
+                    {
+                        <tr>
+                            <td>@(b.Fecha?.ToString("dd/MM/yyyy") ?? "")</td>
+                            <td>@b.Hora</td>
+                            <td>@b.Motivo</td>
+                            <td>@b.UsuarioCrea</td>
+                            <td>@(b.FechaCrea?.ToString("dd/MM/yyyy HH:mm") ?? "")</td>
+                            <td>
+                                <a asp-action="Edit" asp-route-id="@b.IdBloqueo" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@b.IdBloqueo" class="btn btn-sm btn-danger">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

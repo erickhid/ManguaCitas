@@ -1,0 +1,78 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.MedicoAusencia
+
+@{
+    ViewData["Title"] = "Detalles de la Ausencia";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-user-md"></i> Detalles de la Ausencia
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <h4>MedicoAusencia</h4>
+        <hr />
+        <dl class="row">
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.IdMedico)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.IdMedico) - @Html.DisplayFor(model => model.Medico.Nombre) <!-- Mostrar el nombre del médico -->
+            </dd>
+
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.TipoAusencia)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.TipoAusencia)
+            </dd>
+
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.FechaInicio)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.FechaInicio)
+            </dd>
+
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.FechaFin)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.FechaFin)
+            </dd>
+
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.Descripcion)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.Descripcion)
+            </dd>
+
+            <dt class="col-sm-3">
+                @Html.DisplayNameFor(model => model.Estado)
+            </dt>
+            <dd class="col-sm-9">
+                @Html.DisplayFor(model => model.Estado)
+            </dd>
+        </dl>
+    </div>
+    <div class="card-footer text-end" style="background-color: #e9ecef;">
+        <!-- Botón de editar con estilo personalizado -->
+        <a asp-action="Edit" asp-route-id="@Model?.IdAusenciaMedico" class="btn btn-primary" style="border-radius: 5px;">
+            Editar
+        </a> |
+
+        <!-- Botón de volver al listado con estilo personalizado -->
+        <a asp-action="Index" class="btn btn-secondary">
+            Volver al Listado
+        </a>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

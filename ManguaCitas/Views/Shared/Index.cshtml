@@ -1,0 +1,312 @@
+﻿@{
+    ViewData["Title"] = "Agendar Cita";
+}
+
+<div class="container mt-4">
+    <h2>Agendar Cita</h2>
+
+    <!-- Buscar por NHC -->
+    <div class="input-group input-group-sm mb-3" style="max-width: 350px;">
+        <input type="text" id="nhcInput" class="form-control form-control-sm" placeholder="Ingrese NHC del paciente" />
+        <button class="btn btn-primary" id="buscarBtn">Buscar</button>
+    </div>
+
+    <!-- Datos del paciente -->
+    <div id="datosPaciente" class="mb-3" style="display: none;">
+        <h5>Datos del paciente</h5>
+        <p><strong>Nombre:</strong> <span id="nombrePaciente"></span></p>
+        <p><strong>Fecha de nacimiento:</strong> <span id="fechaNacimiento"></span></p>
+        <p><strong>Sexo:</strong> <span id="sexo"></span></p>
+
+        <div class="mb-3">
+            <label for="medicoSelect" class="form-label">Médico asignado o disponible</label>
+            <select id="medicoSelect" class="form-select form-select-sm" style="width: 350px;"></select>
+        </div>
+
+        <div class="mb-3">
+            <label for="fechaCita" class="form-label">Seleccione una fecha</label>
+            <input type="date" id="fechaCita" class="form-control form-control-sm" min="@DateTime.Today.ToString("yyyy-MM-dd")" style="width: 150px;" />
+        </div>
+
+        <div id="tablaHorarios" style="display: none;">
+            <h5>Disponibilidad semanal</h5>
+            <div id="horariosContainer" class="table-responsive"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const apiBase = '/api/CitasApi';
+
+        document.getElementById("buscarBtn").addEventListener("click", async () => {
+            const nhc = document.getElementById("nhcInput").value;
+            if (!nhc) return;
+
+            const response = await fetch(${apiBase}/ObtenerPacienteYMedico?nhc=${nhc});
+            const data = await response.json();
+
+            if (data.paciente) {
+                document.getElementById("datosPaciente").style.display = "block";
+                document.getElementById("nombrePaciente").textContent = ${data.paciente.nombre} ${data.paciente.apellidos};
+                document.getElementById("fechaNacimiento").textContent = data.paciente.fechaNacimiento;
+                document.getElementById("sexo").textContent = data.paciente.sexo;
+
+                const medicoSelect = document.getElementById("medicoSelect");
+                medicoSelect.innerHTML = '';
+                data.medicos.forEach(m => {
+                    const option = document.createElement("option");
+                    option.value = m.idMedico;
+                    option.textContent = ${m.nombre} - ${m.especialidad};
+                    medicoSelect.appendChild(option);
+                });
+            }
+        });
+
+        document.getElementById("fechaCita").addEventListener("change", async () => {
+            const fecha = document.getElementById("fechaCita").value;
+            const idMedico = document.getElementById("medicoSelect").value;
+            if (!fecha || !idMedico) return;
+
+            //console.log("Valor de fechaSeleccionada:", fechaSeleccionada);
+            const fechasHabiles = await obtenerDiasHabilesDesde(fecha, 2, 4);
+            console.log("Fechas enviadas al SP:", fechasHabiles);
+
+            try {
+                // Obtener horarios disponibles
+                const response = await fetch(${apiBase}/HorariosDisponiblesPorFechas, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        idMedico: idMedico,
+                        fechas: fechasHabiles.map(f => parseFechaSinHora(f))
+                    })
+                });
+                const horarios = await response.json();
+
+                if (Array.isArray(horarios)) {
+                    renderHorarios(horarios);
+                } else {
+                    console.error("Respuesta inesperada del servidor:", horarios);
+                    alert("Ocurrió un error al obtener los horarios.");
+                }
+            } catch (error) {
+                console.error("Error en la carga de horarios:", error);
+                alert("Error al cargar los horarios.");
+            }
+        });
+
+        async function renderHorarios(horarios) {
+            const container = document.getElementById("horariosContainer");
+
+            console.log("Fechas en horarios recibidos:");
+            horarios.forEach(h => console.log(h.fecha));
+
+            // Agrupar usando la fecha formateada (evita errores con horas)
+            const grouped = groupBy(horarios, h => h.fecha.split('T')[0]);
+
+            const fechaSeleccionada = document.getElementById("fechaCita").value;
+            const fechasHabiles = await obtenerDiasHabilesDesde(fechaSeleccionada, 2, 4);
+            //console.log("Fechas hábiles generadas:", fechasHabiles);
+            const horasUnicas = [...new Set(horarios.map(h => h.horaInicio))].sort();
+            //console.log("horasUnicas: ", horasUnicas);
+
+            let html =
+            <div class="table-responsive">
+            <table class="table table-bordered table-hover table-sm align-middle text-center">
+                <thead class="table-primary text-nowrap">
+                    <tr>
+                        <th style="min-width: 80px;">Hora</th>;
+            fechasHabiles.forEach(fecha => {
+                //console.log("Fecha base titulos: ", fecha)
+                const fechaLegible = new Date(fecha + "T00:00:00").toLocaleDateString('es-ES', {
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+                });
+                //console.log("Fecha formateada: ", fechaLegible)
+                html += <th style="min-width: 130px;">${fechaLegible}</th>;
+            });
+            html += </tr></thead><tbody>;
+
+            horasUnicas.forEach(hora => {
+                html += <tr><td><strong>${hora}</strong></td>;
+                console.log("hora: ", hora)
+                fechasHabiles.forEach(fecha => {
+                    //console.log("fecha en detalle: ", fecha)
+                    const match = grouped[fecha]?.find(h => {
+                        //console.log(Comparando: h.horaInicio = '${h.horaInicio.trim().substring(0, 5)}', hora = '${hora}');
+                        return h.horaInicio.trim().substring(0, 5) === hora;
+                    });
+                    console.log("match: ", match)
+                    if (match) {
+                        const clase = match.estado === "Disponible" ? 'btn-outline-success' : 'btn-outline-secondary';
+                        const disabled = match.estado === "Disponible" ? '' : 'disabled';
+                        html += <td>
+                            <button class="btn ${clase} btn-sm w-100" ${disabled}
+                                data-id-horario="${match.idHorario}"
+                                data-fecha="${match.fecha}"
+                                data-hora="${match.horaInicio}">
+                                ${match.estado}
+                            </button>
+                        </td>;
+                    } else {
+                        html += <td><span class="text-muted">-</span></td>;
+                    }
+                });
+                html += </tr>;
+            });
+
+            html += </tbody></table></div>;
+            container.innerHTML = html;
+            document.getElementById("tablaHorarios").style.display = "block";
+
+            // Eventos para botones disponibles
+            container.querySelectorAll('button.btn-outline-success').forEach(button => {
+                button.addEventListener('click', async function () {
+                    const nhc = document.getElementById("nhcInput").value;
+                    const idMedico = document.getElementById("medicoSelect").value;
+                    const fecha = this.getAttribute("data-fecha");
+                    const idHorario = parseInt(this.getAttribute("data-id-horario"));
+                    const usuarioRegistro = "admin"; // Personaliza según el login
+
+                    try {
+                        const response = await fetch(${apiBase}/GuardarCita, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ nhc, idMedico, fecha, idHorario, usuarioRegistro })
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            alert(data.mensaje);
+                            //const fechaDesde = fechasHabiles[0];
+                            //const fechaHasta = fechasHabiles[fechasHabiles.length - 1];
+                            const horariosResponse = await fetch(${apiBase}/HorariosDisponiblesPorFechas, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    idMedico: idMedico,
+                                    fechas: fechasHabiles.map(f => parseFechaSinHora(f))
+                                })
+                            });
+                            const horariosActualizados = await horariosResponse.json();
+                            renderHorarios(horariosActualizados);
+                        } else {
+                            const error = await response.text();
+                            alert("Error al guardar la cita: " + error);
+                        }
+                    } catch (error) {
+                        alert("Error de conexión: " + error);
+                    }
+                });
+            });
+        }
+
+
+        // Auxiliar
+        function formatearFecha(fecha) {
+            const d = new Date(fecha);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return ${year}-${month}-${day};
+        }
+
+        function groupBy(array, keyFn) {
+            return array.reduce((acc, item) => {
+                const key = keyFn(item);
+                acc[key] = acc[key] || [];
+                acc[key].push(item);
+                return acc;
+            }, {});
+        }
+
+        async function guardarCita(nhc, idMedico, fecha, idHorario, usuarioRegistro) {
+            const response = await fetch(${apiBase}/GuardarCita, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    nhc,
+                    idMedico,
+                    fecha,
+                    idHorario,
+                    usuarioRegistro
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                alert(data.mensaje);
+            } else {
+                const error = await response.text();
+                alert("Error: " + error);
+            }
+        }
+
+        function parseFechaLocalYMD(fechaStr) {
+            return new Date(fechaStr + "T00:00:00");
+        }
+
+        function parseFechaSinHora(fechaStr) {
+            const [a, m, d] = fechaStr.split('-');
+            return new Date(Date.UTC(parseInt(a), parseInt(m) - 1, parseInt(d)));
+        }
+
+        async function obtenerDiasHabilesDesde(fechaBaseStr, diasAntes, diasDespues) {
+            const resultado = [];
+
+            const feriados = await obtenerFeriados(); // arreglo de strings 'YYYY-MM-DD'
+            let fechaBase = parseFechaSinHora(fechaBaseStr); // Convierte string a Date sin zona horaria ni hora
+
+
+            // Avanzar hasta que sea un día hábil
+            while (esInhabil(fechaBase, feriados)) {
+                fechaBase.setUTCDate(fechaBase.getUTCDate() + 1);
+            }
+
+            // ✅ Obtener días hábiles antes
+            let fechaAntes = new Date(fechaBase);
+            while (resultado.length < diasAntes) {
+                fechaAntes.setUTCDate(fechaAntes.getUTCDate() - 1);
+                if (!esInhabil(fechaAntes, feriados)) {
+                    resultado.unshift(new Date(fechaAntes));
+                }
+            }
+
+            // ✅ Incluir la fecha base (ya verificada como hábil)
+            resultado.push(new Date(fechaBase));
+
+            // ✅ Obtener días hábiles después
+            let fechaDespues = new Date(fechaBase);
+            while (resultado.length < diasAntes + diasDespues + 1) {
+                fechaDespues.setUTCDate(fechaDespues.getUTCDate() + 1);
+                if (!esInhabil(fechaDespues, feriados)) {
+                    resultado.push(new Date(fechaDespues));
+                }
+            }
+
+            // ✅ Convertir todos los objetos Date a string 'YYYY-MM-DD'
+            const resultadoFormateado = resultado.map(fecha =>
+                fecha.toISOString().split('T')[0]
+            );
+
+            return resultadoFormateado;
+        }
+
+        function esInhabil(fecha, feriados) {
+            const dia = fecha.getUTCDay();
+            const fechaStr = fecha.toISOString().split('T')[0];
+            return dia === 0 || dia === 6 || feriados.includes(fechaStr);
+        }
+
+        async function obtenerFeriados() {
+            const fechaReferencia = document.getElementById("fechaCita").value;
+            const response = await fetch(${apiBase}/FechasNoDisponibles?fechaReferencia=${fechaReferencia});
+            const data = await response.json();
+            //console.log("Feriados recibidos:", data);
+            return data; // ["2025-05-01", ...]
+        }
+
+    </script>
+}

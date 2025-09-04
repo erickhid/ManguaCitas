@@ -1,0 +1,12 @@
+﻿@using ManguaCitas.Data.TrabajoSocial
+@inject TrabajoSocialContext _context
+@model int  // IdHorario
+
+@{
+    var horario = _context.HorariosJornadaCitas
+                   .Where(h => h.IdBloqueH == Model)
+                   .Select(h => h.HoraIni + " - " + h.HoraFn)
+                   .FirstOrDefault();
+}
+
+<span>@horario</span>

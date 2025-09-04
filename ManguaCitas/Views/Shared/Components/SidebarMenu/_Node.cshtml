@@ -1,0 +1,80 @@
+﻿@using ManguaCitas.Models.TrabajoSocial
+
+@model MenuItem
+
+@{
+    string currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
+    string currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
+
+    bool IsActive(MenuItem m)
+    {
+        if (!string.IsNullOrEmpty(m.Controller) && !string.IsNullOrEmpty(m.Action))
+            return string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(currentAction, m.Action, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrEmpty(m.Url))
+        {
+            var path = Context.Request.Path.ToString();
+            return path.Contains(m.Url, StringComparison.OrdinalIgnoreCase);
+        }
+        return false;
+    }
+
+    bool HasActiveInDescendants(MenuItem m)
+    {
+        if (IsActive(m)) return true;
+        if (m.Children != null)
+        {
+            foreach (var c in m.Children)
+                if (HasActiveInDescendants(c)) return true;
+        }
+        return false;
+    }
+
+    var hasChildren = Model.Children?.Count > 0;
+    var open = hasChildren && HasActiveInDescendants(Model);
+    var liClass = hasChildren ? "nav-item has-treeview" : "nav-item";
+    if (open) liClass += " menu-open";
+}
+
+<li class="@liClass">
+    @if (hasChildren)
+    {
+        <a href="#" class="nav-link @(open ? "active" : "")">
+            <i class="nav-icon @(Model.IconCss ?? "far fa-circle")"></i>
+            <p>@Model.Titulo <i class="right fas fa-angle-left"></i></p>
+        </a>
+        <ul class="nav nav-treeview">
+            @foreach (var c in Model.Children.OrderBy(x => x.Orden))
+            {
+                @await Html.PartialAsync("Components/SidebarMenu/_Node", c)
+            }
+        </ul>
+    }
+    else
+    {
+        if (!string.IsNullOrEmpty(Model.Url))
+        {
+            <a href="@Model.Url" class="nav-link @(IsActive(Model) ? "active" : "")">
+                <i class="nav-icon @(Model.IconCss ?? "far fa-circle")"></i>
+                <p>@Model.Titulo</p>
+            </a>
+        }
+        else if (!string.IsNullOrEmpty(Model.Controller) && !string.IsNullOrEmpty(Model.Action))
+        {
+            <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-area="@Model.Area"
+               class="nav-link @(IsActive(Model) ? "active" : "")">
+                <i class="nav-icon @(Model.IconCss ?? "far fa-circle")"></i>
+                <p>@Model.Titulo</p>
+            </a>
+        }
+        else
+        {
+            <!-- Contenedor sin hijos aún: mostrar como deshabilitado -->
+            <a href="#" class="nav-link disabled" tabindex="-1" aria-disabled="true">
+                <i class="nav-icon @(Model.IconCss ?? "far fa-folder")"></i>
+                <p>@Model.Titulo</p>
+            </a>
+        }
+    }
+</li>

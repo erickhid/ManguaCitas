@@ -1,0 +1,22 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.ParametrosConfiguracion
+@{
+    ViewData["Title"] = "Detalle del Parámetro";
+}
+<div class="card card-info">
+    <div class="card-header">
+        <h5><i class="fas fa-info-circle me-2"></i> Detalle del Parámetro</h5>
+    </div>
+    <div class="card-body">
+        <dl class="row">
+            <dt class="col-sm-4">Nombre del Parámetro</dt>
+            <dd class="col-sm-8">@Model.NombreParametro</dd>
+
+            <dt class="col-sm-4">Valor del Parámetro</dt>
+            <dd class="col-sm-8">@Model.ValorParametro</dd>
+        </dl>
+    </div>
+    <div class="card-footer text-end">
+        <a asp-action="Edit" asp-route-id="@Model.NombreParametro" class="btn btn-primary"><i class="fas fa-edit"></i> Editar</a>
+        <a asp-action="Index" class="btn btn-secondary">Volver</a>
+    </div>
+</div>

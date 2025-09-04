@@ -1,0 +1,10 @@
+﻿@model ManguaCitas.ViewModels.PacienteViewModel
+
+<div id="infoPaciente" class="card shadow-sm border-0 mb-4" style="background-color: #e9ecef; border-left: 6px solid #606eb2;">
+    <div class="card-body">
+        <h5 class="text-dark mb-2">Información del Paciente</h5>
+        <p><strong>NHC:</strong> @Model.NHC</p>
+        <p><strong>Nombre:</strong> @Model.Nombre @Model.Apellido</p>
+        <p><strong>Fecha de Nacimiento:</strong> @Model.FechaNacimiento.ToShortDateString()</p>        
+    </div>
+</div>

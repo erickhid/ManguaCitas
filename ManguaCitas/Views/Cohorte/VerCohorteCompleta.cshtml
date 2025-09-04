@@ -1,0 +1,56 @@
+﻿@{
+    ViewData["Title"] = "Cohorte Médica por Especialidad";
+}
+
+<div class="container mt-4">
+    <div class="card shadow border-0">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i> Ver Cohorte Médica por Especialidad</h5>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="selectEspecialidad" class="form-label">Seleccione una especialidad:</label>
+                <select id="selectEspecialidad" class="form-select">
+                    <option value="">-- Seleccione --</option>
+                </select>
+            </div>
+
+            <div id="contenedorTarjetasCohorte"></div>
+        </div>
+    </div>
+
+    <div class="text-center mt-4">
+        <a asp-controller="Cohorte" asp-action="CohorteOpciones" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Volver al menú de opciones
+        </a>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const basePath = document.body.dataset.basepath;
+
+        // 1. Cargar especialidades al cargar la vista
+        $(document).ready(function () {
+            $.post(`${basePath}/Cohorte/ObtenerEspecialidades`, { modo: "Todas" }, function (especialidades) {
+                const select = $("#selectEspecialidad");
+                especialidades.forEach(e => {
+                    select.append(`<option value="${e.value}">${e.text}</option>`);
+                });
+            });
+        });
+
+        // 2. Evento onchange del select
+        $("#selectEspecialidad").on("change", function () {
+            const idEspecialidad = $(this).val();
+
+            if (idEspecialidad) {
+                $.post(`${basePath}/Cohorte/VerCohortePorEspecialidad`, { idEspecialidad: idEspecialidad }, function (vistaParcial) {
+                    $("#contenedorTarjetasCohorte").html(vistaParcial);
+                });
+            } else {
+                $("#contenedorTarjetasCohorte").html('');
+            }
+        });
+    </script>
+}

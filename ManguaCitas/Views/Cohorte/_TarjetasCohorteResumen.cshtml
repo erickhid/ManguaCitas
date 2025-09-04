@@ -1,0 +1,31 @@
+﻿@model IEnumerable<ManguaCitas.ViewModels.CohorteMedicoViewModel>
+
+<div class="row">
+    @foreach (var medico in Model)
+    {
+        string claseTarjeta = "card-capacidad-baja";
+        if (medico.TotalPacientes >= 600)
+        {
+            claseTarjeta = "card-capacidad-alta";
+        }
+        else if (medico.TotalPacientes >= 400)
+        {
+            claseTarjeta = "card-capacidad-media";
+        }
+
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover @claseTarjeta h-100">
+                <div class="card-body d-flex flex-column justify-content-between p-3">
+                    <h5 class="card-title text-dark text-center fw-semibold mb-3">
+                        @medico.NombreMedico
+                    </h5>
+                    <div class="mb-3">
+                        <span class="badge-capacidad">
+                            Pacientes en cohorte: <strong>@medico.TotalPacientes</strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

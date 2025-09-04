@@ -1,0 +1,33 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.MedicoEspecialidad
+@{
+    ViewData["Title"] = "Eliminar Asignación";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white bg-danger">
+            <h5 class="mb-0"><i class="fas fa-trash-alt me-2"></i> Confirmar Eliminación</h5>
+        </div>
+        <div class="card-body">
+            <h6 class="text-danger">¿Está seguro que desea eliminar esta asignación?</h6>
+            <dl class="row">
+                <dt class="col-sm-3">Médico</dt>
+                <dd class="col-sm-9">@Model.Medico?.Nombre</dd>
+
+                <dt class="col-sm-3">Especialidad</dt>
+                <dd class="col-sm-9">@Model.Especialidad?.NombreEspecialidad</dd>
+
+                <dt class="col-sm-3">Estado</dt>
+                <dd class="col-sm-9">@(Model.Activo ? "Activo" : "Inactivo")</dd>
+            </dl>
+
+            <form asp-action="Delete">
+                <input type="hidden" asp-for="IdMedicoEspecialidad" />
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash-alt me-1"></i> Eliminar
+                </button>
+                <a asp-action="Index" class="btn btn-secondary ms-2">Cancelar</a>
+            </form>
+        </div>
+    </div>
+</div>

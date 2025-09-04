@@ -1,0 +1,70 @@
+﻿@model ManguaCitas.Models.TablasGeneradas.MedicoAusencia
+
+@{
+    ViewData["Title"] = "Eliminar Ausencia de Médico";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-calendar-times"></i> Eliminar Ausencia
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <h4>¿Está seguro de que desea eliminar este registro?</h4>
+        <hr />
+        <dl class="row">
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.IdMedico)
+            </dt>
+            <dd class="col-sm-10">
+                <!-- Mostrar el nombre del médico en lugar del ID -->
+                @Html.DisplayFor(model => model.IdMedico) - @Html.DisplayFor(model => model.Medico.Nombre)
+            </dd>
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.TipoAusencia)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.TipoAusencia)
+            </dd>
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.FechaInicio)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.FechaInicio)
+            </dd>
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.FechaFin)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.FechaFin)
+            </dd>
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.Descripcion)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.Descripcion)
+            </dd>
+            <dt class="col-sm-2">
+                @Html.DisplayNameFor(model => model.Estado)
+            </dt>
+            <dd class="col-sm-10">
+                @Html.DisplayFor(model => model.Estado)
+            </dd>
+        </dl>
+
+        <form asp-action="Delete">
+            <input type="hidden" asp-for="IdAusenciaMedico" />
+            <!-- Botón de eliminar con estilo personalizado -->
+            <button type="submit" class="btn btn-danger" style="border-radius: 5px;">Eliminar</button>
+            <a asp-action="Index" class="btn btn-secondary" style="border-radius: 5px;">Volver a la lista</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

@@ -1,0 +1,41 @@
+﻿@using ManguaCitas.Models.TrabajoSocial
+@model List<MenuItem>
+@{
+    ViewData["Title"] = "Administración de Menús";
+}
+
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <h4>@ViewData["Title"]</h4>
+        <a class="btn btn-primary" asp-action="Create">
+            <i class="fas fa-plus me-1"></i> Nuevo menú raíz
+        </a>
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Título</th>
+                    <th class="text-center" style="width:80px;">Orden</th>
+                    <th class="text-center" style="width:80px;">Activo</th>
+                    <th class="text-end" style="width:260px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* Renderiza raíces y deja que _Row pinte recursivo *@
+                @foreach (var root in Model.OrderBy(x => x.Orden))
+                {
+                    @await Html.PartialAsync("_Row", root, new ViewDataDictionary(ViewData) { ["Level"] = 0 })
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

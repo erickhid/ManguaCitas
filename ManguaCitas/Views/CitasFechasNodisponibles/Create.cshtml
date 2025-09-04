@@ -1,0 +1,46 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.CitasFechasNodisponible
+
+@{
+    ViewData["Title"] = "Registrar Fecha No Disponible";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-calendar-plus me-2"></i> Registrar Fecha No Disponible</h5>
+        </div>
+
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Descripcion" class="form-label">Descripción</label>
+                    <input asp-for="Descripcion" class="form-control" placeholder="Ej. Feriado nacional, asueto, etc." />
+                    <span asp-validation-for="Descripcion" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="FechaNoDisponible" class="form-label">Fecha no disponible</label>
+                    <input asp-for="FechaNoDisponible" class="form-control" type="date" />
+                    <span asp-validation-for="FechaNoDisponible" class="text-danger"></span>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a asp-action="Index" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Cancelar
+                    </a>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

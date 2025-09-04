@@ -1,0 +1,66 @@
+﻿@using ManguaCitas.Models.TrabajoSocial
+@* Ajusta el namespace si no está en _ViewImports *@
+@model MenuItem
+
+@{
+    var level = (int?)(ViewData["Level"]) ?? 0;
+    var indentPx = level * 16; // ancho de sangría por nivel (16px)
+}
+
+<tr>
+    <td>
+        <span style="display:inline-block; width:@(indentPx)px;"></span>
+        <i class="nav-icon @(Model.IconCss ?? "far fa-circle")"></i>
+        <strong>@Model.Titulo</strong>
+        @if (!string.IsNullOrEmpty(Model.Url))
+        {
+            <small class="text-muted ms-1">(@Model.Url)</small>
+        }
+        else if (!string.IsNullOrEmpty(Model.Controller) && !string.IsNullOrEmpty(Model.Action))
+        {
+            <small class="text-muted ms-1">(@Model.Controller/@Model.Action)</small>
+        }
+    </td>
+
+    <td class="text-center">@Model.Orden</td>
+    <td class="text-center">@(Model.Activo ? "Sí" : "No")</td>
+
+    <td class="text-end">
+        <form asp-action="Move" method="post" class="d-inline">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="dir" value="up" />
+            <button class="btn btn-sm btn-outline-secondary" type="submit" title="Arriba">
+                <i class="fas fa-arrow-up"></i>
+            </button>
+            @Html.AntiForgeryToken()
+        </form>
+
+        <form asp-action="Move" method="post" class="d-inline">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="dir" value="down" />
+            <button class="btn btn-sm btn-outline-secondary" type="submit" title="Abajo">
+                <i class="fas fa-arrow-down"></i>
+            </button>
+            @Html.AntiForgeryToken()
+        </form>
+
+        <a class="btn btn-sm btn-primary" asp-action="Edit" asp-route-id="@Model.Id">
+            <i class="fas fa-edit"></i>
+        </a>
+        <a class="btn btn-sm btn-success" asp-action="Create" asp-route-parentId="@Model.Id" title="Agregar submenú">
+            <i class="fas fa-plus"></i>
+        </a>
+
+        <a class="btn btn-sm btn-danger" asp-action="Delete" asp-route-id="@Model.Id">
+            <i class="fas fa-trash"></i>
+        </a>
+    </td>
+</tr>
+
+@if (Model.Children != null && Model.Children.Count > 0)
+{
+    foreach (var c in Model.Children.OrderBy(x => x.Orden))
+    {
+        @await Html.PartialAsync("_Row", c, new ViewDataDictionary(ViewData) { ["Level"] = level + 1 })
+    }
+}

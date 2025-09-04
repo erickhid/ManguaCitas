@@ -1,0 +1,56 @@
+﻿@model IEnumerable<ManguaCitas.Models.TablasGeneradas.Medico>
+
+@{
+    ViewData["Title"] = "Lista de Médicos";
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-users"></i> Lista de Médicos
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <p>
+            <a asp-action="Create" class="btn btn-success" style="border-radius: 5px;">
+                <i class="fas fa-plus"></i> Nuevo Médico
+            </a>
+        </p>
+        <table class="table table-striped table-bordered table-hover">
+            <thead>
+                <tr>
+                    <th>@Html.DisplayNameFor(model => model.Nombre)</th>
+                    <th>@Html.DisplayNameFor(model => model.NombreCorto)</th>
+                    <th>@Html.DisplayNameFor(model => model.ColorCohorte)</th>
+                    <th>@Html.DisplayNameFor(model => model.FechaCrea)</th>
+                    <th>@Html.DisplayNameFor(model => model.EstatusMedico)</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var medico in Model)
+                {
+                    <tr>
+                        <td>@Html.DisplayFor(modelItem => medico.Nombre)</td>
+                        <td>@Html.DisplayFor(modelItem => medico.NombreCorto)</td>
+                        <td>@Html.DisplayFor(modelItem => medico.ColorCohorte)</td>
+                        <td>@Html.DisplayFor(modelItem => medico.FechaCrea)</td>
+                        <td>@(medico.EstatusMedico ? "Activo" : "Inactivo")</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@medico.IdMedico" class="btn btn-info btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-eye"></i> Ver
+                            </a>
+                            <a asp-action="Edit" asp-route-id="@medico.IdMedico" class="btn btn-primary btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-edit"></i> Editar
+                            </a>
+                            <a asp-action="Delete" asp-route-id="@medico.IdMedico" class="btn btn-danger btn-sm" style="border-radius: 5px;">
+                                <i class="fas fa-trash"></i> Eliminar
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

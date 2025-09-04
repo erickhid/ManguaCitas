@@ -1,0 +1,22 @@
+﻿@{
+    ViewData["Title"] = "Gestión de Cohorte";
+}
+
+<div class="container mt-4">
+    <div class="card shadow border-0">
+        <div class="card-header text-white d-flex justify-content-between align-items-center" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-users me-2"></i> Gestión de Cohorte Médica</h5>
+        </div>
+        <div class="card-body text-center">
+            <p class="mb-4">Seleccione una opción para gestionar la asignación de pacientes a la cohorte médica:</p>
+            <div class="d-grid gap-3 col-6 mx-auto">
+                <a asp-controller="Cohorte" asp-action="VerCohorteCompleta" class="btn btn-success btn-lg">
+                    <i class="fas fa-list me-2"></i> Ver Cohorte Completa
+                </a>
+                <a asp-controller="Cohorte" asp-action="AsignarCohorte" class="btn btn-primary btn-lg">
+                    <i class="fas fa-user-plus me-2"></i> Asignar Cohorte Individualmente
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

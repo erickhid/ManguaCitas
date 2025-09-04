@@ -1,0 +1,17 @@
+﻿@{
+    ViewData["Title"] = "Bienvenido a ManguaCitas";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Bienvenido a ManguaCitas</h1>
+    <p class="lead">El sistema de gestión de citas médicas que te ayuda a agendar y administrar las citas de manera eficiente.</p>
+    <hr />
+    <p>Con ManguaCitas, puedes:</p>
+    <ul class="list-unstyled">
+        <li>Agendar citas médicas de manera rápida y sencilla</li>
+        <li>Ver en forma clara y ordenada la disponibilidad de horario para cada médico</li>
+        <li>Gestionar las citas existentes</li>
+    </ul>
+    <a asp-controller="Citas" asp-action="AgendarCitas" class="btn btn-primary btn-lg">Agendar una cita</a>
+    <a asp-controller="Medicos" asp-action="Index" class="btn btn-secondary btn-lg">Ver médicos disponibles</a>
+</div>

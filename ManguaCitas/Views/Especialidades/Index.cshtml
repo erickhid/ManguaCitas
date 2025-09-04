@@ -1,0 +1,79 @@
+﻿@model IEnumerable<ManguaCitas.Models.TrabajoSocial.Especialidad>
+@{
+    ViewData["Title"] = "Especialidades";
+}
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white d-flex justify-content-between align-items-center" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i> Especialidades</h5>
+            <a asp-action="Create" class="btn btn-light btn-sm">
+                <i class="fas fa-plus-circle"></i> Nueva Especialidad
+            </a>
+        </div>
+        <div class="card-body">
+            <table class="table table-bordered table-hover table-sm">
+                <thead class="table-primary text-center">
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Código</th>
+                        <th>Activo</th>
+                        <th style="width: 100px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr class="text-center align-middle">
+                            <td>@item.NombreEspecialidad</td>
+                            <td>@item.CodigoEspecialidad</td>
+                            <td>@(item.Activo ? "Sí" : "No")</td>
+                            <td>
+                                <a asp-action="Edit" asp-route-id="@item.IdEspecialidad" class="btn btn-sm btn-warning">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@item.IdEspecialidad" class="btn btn-sm btn-danger">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.querySelectorAll(".btnEliminar").forEach(boton => {
+            boton.addEventListener("click", function () {
+                const id = this.dataset.id;
+                Swal.fire({
+                    title: '¿Estás seguro?',
+                    text: "Esta acción no se puede deshacer",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#606eb2',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Sí, eliminar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        fetch(`/Especialidades/DeleteConfirmed/${id}`, {
+                            method: 'POST'
+                        })
+                        .then(resp => resp.json())
+                        .then(data => {
+                            if (data.success) {
+                                Swal.fire('Eliminado', '', 'success')
+                                    .then(() => location.reload());
+                            } else {
+                                Swal.fire('Error', 'No se pudo eliminar', 'error');
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+}

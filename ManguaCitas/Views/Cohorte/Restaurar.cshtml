@@ -1,0 +1,26 @@
+﻿@{
+    ViewData["Title"] = "Restaurar Cohorte";
+}
+
+<h2>Restaurar Cohorte</h2>
+
+@if (TempData["Mensaje"] != null)
+{
+    <div class="alert alert-success">@TempData["Mensaje"]</div>
+}
+
+<form asp-action="Restaurar" method="post">
+    <div class="form-group">
+        <label>ID del Médico</label>
+        <input type="number" name="idMedico" class="form-control" required />
+    </div>
+    <div class="form-group">
+        <label>Fecha Inicio</label>
+        <input type="date" name="fechaInicio" class="form-control" required />
+    </div>
+    <div class="form-group">
+        <label>Fecha Fin</label>
+        <input type="date" name="fechaFin" class="form-control" required />
+    </div>
+    <button type="submit" class="btn btn-success">Restaurar Cohorte</button>
+</form>

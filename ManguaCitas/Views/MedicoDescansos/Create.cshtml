@@ -1,0 +1,49 @@
+﻿@model ManguaCitas.Models.TrabajoSocial.MedicoDescanso
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header text-white" style="background-color: #606eb2;">
+            <h5 class="mb-0"><i class="fas fa-user-clock me-2"></i> Nuevo Descanso</h5>
+        </div>
+        <div class="card-body">
+            <form asp-action="Create">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="IdMedico" class="form-label">Médico</label>
+                    <select asp-for="IdMedico" class="form-select" asp-items="ViewBag.IdMedico"></select>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="IdBloqueH" class="form-label">Horario Descanso</label>
+                    <select asp-for="IdBloqueH" class="form-select" asp-items="ViewBag.IdBloqueH"></select>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Guardar
+                </button>
+                <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+            </form>
+        </div>
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const tipo = '@TempData["SwalTipo"]';
+            const titulo = '@TempData["SwalTitulo"]';
+            const mensaje = '@TempData["SwalMensaje"]';
+
+            if (tipo && titulo && mensaje) {
+                Swal.fire({
+                    icon: tipo,
+                    title: titulo,
+                    text: mensaje,
+                    confirmButtonColor: '#606eb2'
+                });
+            }
+        });
+    </script>
+}
+
