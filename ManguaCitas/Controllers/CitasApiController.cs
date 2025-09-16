@@ -25,43 +25,122 @@ namespace ManguaCitas.Controllers
             _config = config;
             _context = context;
             _contextPacBasales = contextPacBasales;
-        }
+        }        
 
         [HttpPost("GuardarCita")]
         public async Task<IActionResult> GuardarCita([FromBody] GuardarCitaRequest request)
         {
             if (!ModelState.IsValid)
-                return BadRequest("Datos incompletos.");
+                return BadRequest(new { ok = false, mensaje = "Datos incompletos." });
 
             try
             {
-                using var conn = new SqlConnection(_config.GetConnectionString("TrabajoSocial"));
+                await using var conn = new SqlConnection(_config.GetConnectionString("TrabajoSocial"));
                 await conn.OpenAsync();
 
-                using var cmd = new SqlCommand("sp_GuardarCita", conn)
+                await using var cmd = new SqlCommand("sp_GuardarCita", conn)
                 {
-                    CommandType = CommandType.StoredProcedure
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = 30
                 };
 
-                cmd.Parameters.AddWithValue("@IdCita", request.IdCita.HasValue ? request.IdCita.Value : (object)DBNull.Value);
-                cmd.Parameters.AddWithValue("@NHC", request.NHC);
-                cmd.Parameters.AddWithValue("@IdMedico", request.IdMedico);
-                cmd.Parameters.AddWithValue("@Fecha", request.Fecha.ToString());
-                cmd.Parameters.AddWithValue("@IdHorario", request.IdHorario);
-                cmd.Parameters.AddWithValue("@UsuarioRegistro", request.UsuarioRegistro);
-                cmd.Parameters.AddWithValue("@IdEspecialidad", request.IdEspecialidad);
+                // IdCita (nullable)
+                var pIdCita = cmd.Parameters.Add("@IdCita", SqlDbType.Int);
+                pIdCita.Value = (object?)request.IdCita ?? DBNull.Value;
+
+                // NHC
+                cmd.Parameters.Add("@NHC", SqlDbType.VarChar, 20).Value = request.NHC ?? string.Empty;
+
+                // IdMedico
+                cmd.Parameters.Add("@IdMedico", SqlDbType.Int).Value = request.IdMedico;
+
+                // Fecha (enviar ISO yyyy-MM-dd para facilitar el TRY_CONVERT 23)
+                string fechaIso;
+                if (request.Fecha is DateTime dt)
+                    fechaIso = dt.ToString("yyyy-MM-dd");
+                else
+                    fechaIso = request.Fecha?.ToString() ?? string.Empty; // si ya viene string, el SP lo intenta parsear
+                cmd.Parameters.Add("@Fecha", SqlDbType.VarChar, 20).Value = fechaIso;
+
+                // IdHorario
+                cmd.Parameters.Add("@IdHorario", SqlDbType.Int).Value = request.IdHorario;
+
+                // UsuarioRegistro
+                cmd.Parameters.Add("@UsuarioRegistro", SqlDbType.VarChar, 50).Value =
+                    string.IsNullOrWhiteSpace(request.UsuarioRegistro)
+                        ? (User?.Identity?.Name ?? "sistema")
+                        : request.UsuarioRegistro;
+
+                // IdEspecialidad
+                cmd.Parameters.Add("@IdEspecialidad", SqlDbType.Int).Value = request.IdEspecialidad;
+
+                // MotivoCambio (nullable)
+                var pMotivo = cmd.Parameters.Add("@MotivoCambio", SqlDbType.NVarChar, 200);
+                pMotivo.Value = (object?)request.MotivoCambio ?? DBNull.Value;
+
+                // IdMotivoCambio (nullable)
+                var pIdMotivoCambio = cmd.Parameters.Add("@IdMotivoCambio", SqlDbType.Int);
+                pIdMotivoCambio.Value = (object?)request.IdMotivoCambio ?? DBNull.Value;
 
                 await cmd.ExecuteNonQueryAsync();
 
-                string mensaje = request.IdCita.HasValue ? "Cita actualizada exitosamente." : "Cita guardada exitosamente.";
-                return Ok(new { mensaje });
+                var mensaje = request.IdCita.HasValue ? "Cita actualizada exitosamente." : "Cita guardada exitosamente.";
+                return Ok(new { ok = true, mensaje });
+            }
+            catch (SqlException ex) // errores del motor SQL
+            {
+                // Colisiones / contienda conocidas → 409 Conflict
+                if (ex.Number is 2601 or 2627             // índice único
+                    or 50000 or 50001 or 50002 or 50003   // THROW del SP (candado/ocupado)
+                    or 1205)                               // deadlock víctima
+                {
+                    // Mensaje claro para el cliente (sin stack trace)
+                    return Conflict(new { ok = false, mensaje = ex.Message });
+                }
+
+                // Otros errores SQL → 500
+                return StatusCode(500, new { ok = false, mensaje = "Error al guardar la cita (SQL).", detalle = ex.Message });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, $"Error al guardar la cita: {ex.Message}\n{ex.StackTrace}");
+                // Errores no-SQL → 500
+                return StatusCode(500, new { ok = false, mensaje = "Error al guardar la cita.", detalle = ex.Message });
             }
         }
 
+        [HttpGet("MotivosCambio")]
+        public async Task<IActionResult> MotivosCambio()
+        {
+            var lista = new List<MotivoCambioDto>();
+
+            try
+            {
+                await using var conn = new SqlConnection(_config.GetConnectionString("TrabajoSocial"));
+                await conn.OpenAsync();
+
+                await using var cmd = new SqlCommand("sp_MotivosCambioCitas_ListarActivos", conn)
+                {
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = 30
+                };
+
+                await using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                {
+                    lista.Add(new MotivoCambioDto
+                    {
+                        IdMotivoCambio = rdr.GetInt32(0),
+                        DescripcionMotivoCambio = rdr.GetString(1)
+                    });
+                }
+
+                return Ok(lista);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { ok = false, mensaje = "Error al obtener motivos", detalle = ex.Message });
+            }
+        }
 
         [HttpGet("ObtenerPacienteYMedico")]
         public async Task<IActionResult> ObtenerPacienteYMedico(string nhc)

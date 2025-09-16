@@ -185,26 +185,75 @@ namespace ManguaCitas.Controllers
             return RedirectToAction("Login", "Cuenta");
         }
 
-        public static string Encriptar(string pass, string sClave, bool vAccion)
+        public static string Encriptar(string pass, string sClave, Boolean vAccion)
         {
-            if (string.IsNullOrEmpty(pass)) return string.Empty;
+            int LenOri;
+            int LenClave;
+            int i = 0;
+            int j;
+            int cO;
+            int cC;
+            int k;
+            string strx;
 
-            int i = 0, LenClave = sClave.Length;
-            byte[] asciiPass = Encoding.ASCII.GetBytes(pass);
-            byte[] asciiClave = Encoding.ASCII.GetBytes(sClave);
-            byte[] result = new byte[asciiPass.Length];
+            Encoding ascii = Encoding.ASCII;
 
-            for (int j = 0; j < asciiPass.Length; j++)
+            if (string.IsNullOrEmpty(pass))
             {
-                if (i >= LenClave) i = 0;
-                int cO = asciiPass[j], cC = asciiClave[i++];
-                int k = vAccion ? cO + cC : cO - cC;
-                if (vAccion && k > 255) k -= 255;
-                if (!vAccion && k < 0) k += 255;
-                result[j] = (byte)k;
-            }
+                LenOri = 0;
+                LenClave = 0;
 
-            return string.Join(";", result);
+                return null!;
+            }
+            else
+            {
+                LenOri = pass.Length;
+                LenClave = sClave.Length;
+
+
+
+                byte[] asciipass = Encoding.ASCII.GetBytes(pass);
+                byte[] asciisclave = Encoding.ASCII.GetBytes(sClave);
+
+                char[] strv = new char[ascii.GetCharCount(asciipass, 0, asciipass.Length)];
+                var charsv = new byte[LenOri];
+
+                for (j = 0; j < LenOri; j++)
+                {
+
+                    if (i > LenClave - 1)
+                    {
+                        i = 0;
+                    }
+
+                    cO = asciipass[j];
+                    cC = asciisclave[i];
+                    i++;
+                    if (vAccion)
+                    {
+                        k = cO + cC;
+                        if (k > 255)
+                        {
+                            k -= 255;
+                        }
+                    }
+                    else
+                    {
+                        k = cO - cC;
+                        if (k < 0)
+                        {
+                            k += 255;
+                        }
+                    }
+                    charsv[j] = ((byte)k);
+
+                }
+
+                strx = String.Join(";", charsv);
+
+                return strx;
+
+            }
         }
     }
 }

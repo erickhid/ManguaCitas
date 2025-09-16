@@ -10,5 +10,6 @@
         public string? UsuarioRegistro { get; set; } 
         public int? IdEspecialidad { get; set; } 
         public string? MotivoCambio { get; set; }
+        public int? IdMotivoCambio { get; set; }
     }
 }

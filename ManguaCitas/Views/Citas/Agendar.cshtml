@@ -343,6 +343,65 @@
             return confirmacion.isConfirmed;
         }
 
+        async function solicitarMotivoCambioLista(apiBase) {
+            try {
+                // 1) Traer los motivos (SP via endpoint)
+                const resp = await fetch(`${apiBase}/MotivosCambio`, { method: 'GET' });
+                if (!resp.ok) {
+                    // const error = await resp.text();
+                    // throw new Error(error || 'No se pudieron cargar los motivos de cambio.');
+                    return undefined;
+                }
+                const motivos = await resp.json(); // [{ idMotivoCambio, descripcionMotivoCambio }, ...]
+
+                if (!Array.isArray(motivos) || motivos.length === 0) {
+                    // await Swal.fire({
+                    //     icon: 'warning',
+                    //     title: 'Sin motivos disponibles',
+                    //     text: 'No hay motivos activos configurados.',
+                    //     confirmButtonColor: '#606eb2'
+                    // });
+                    // return null;
+
+                    // No hay motivos: continuar sin pedir nada
+                    return undefined;
+                }
+
+                // 2) Construir opciones para SweetAlert2
+                const inputOptions = {};
+                for (const m of motivos) {
+                    inputOptions[m.idMotivoCambio] = m.descripcionMotivoCambio;
+                }
+
+                // 3) Mostrar select
+                const { value, isConfirmed } = await Swal.fire({
+                    title: 'Motivo del cambio',
+                    input: 'select',
+                    inputOptions,
+                    inputPlaceholder: 'Selecciona un motivo',
+                    showCancelButton: true,
+                    confirmButtonText: 'Guardar cambio',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#606eb2',
+                    inputValidator: (v) => (!v ? 'Selecciona un motivo.' : undefined)
+                });
+
+                if (!isConfirmed) return null;  // usuario canceló → aborta flujo externo
+
+                const idMotivoCambio = parseInt(value, 10);
+                const descripcion = inputOptions[value];
+
+                // Regresa ambos por si luego decides guardar también el ID
+                return { idMotivoCambio, descripcion };
+            } catch (e) {
+                // Error al cargar: continuar sin motivo y sin mostrar Swal
+                console.warn('No se pudo cargar MotivosCambio:', e);
+                return undefined;
+            }
+        }
+
+
+
         function obtenerNombreMedico(idMedicoParam, jsonMedicos) {
             if (!jsonMedicos) {
                 console.warn("No se recibió JSON de médicos");
@@ -966,16 +1025,29 @@
                     const confirmado = await confirmarAgendarCita(fecha, hora, nombreMedico, 'T');
                     if (!confirmado) return;
 
+                    // ✔️ Si es actualización, pedir motivo (lista desde BD)
+                    let motivoCambioSeleccion;
+                    if (idCita) {
+                        motivoCambioSeleccion = await solicitarMotivoCambioLista(apiBase);
+                        if (motivoCambioSeleccion === null) return; // usuario canceló
+                    }
+
                     // 4️⃣ Guardar cita (Insert o Update según IdCita)
                     const body = {
                         idCita: idCita || null,
                         nhc,
                         idMedico,
-                        fecha,
+                        fecha,              // ya normalizada: SIN cambios
                         idHorario,
                         usuarioRegistro,
                         idEspecialidad
                     };
+
+                    // Por compatibilidad con tu SP actual, enviamos la DESCRIPCIÓN
+                    if (idCita && motivoCambioSeleccion) {
+                        body.motivoCambio = motivoCambioSeleccion.descripcion;                        
+                        body.idMotivoCambio = motivoCambioSeleccion.idMotivoCambio;
+                    }
 
                     try {
                         const response = await fetch(`${apiBase}/GuardarCita`, {
@@ -999,25 +1071,51 @@
                                 fechaBase: fecha
                             });
                         } else {
-                            const error = await response.text();
-                            await Swal.fire({
-                                icon: 'error',
-                                title: 'Error al guardar la cita',
-                                text: error,
-                                confirmButtonColor: '#606eb2'
-                            });
+                            // Intentar leer JSON; si falla, usar texto plano
+                            const raw = await response.text();
+                            let payload;
+                            try { payload = JSON.parse(raw); } catch { payload = { mensaje: raw }; }
+
+                            if (response.status === 409) {
+                                // Colisión del sub-bloque (índice único / applock)
+                                await Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Sub-bloque ocupado',
+                                    text: payload.mensaje || 'Otro usuario tomó este horario hace segundos. Elige otro.',
+                                    confirmButtonColor: '#606eb2'
+                                });
+
+                                // Refresca la disponibilidad para mostrar el sub-bloque ya tomado
+                                await refrescarInfoCita(idPaciente, {
+                                    modo: 'unMedico',
+                                    fechaBase: fecha
+                                });
+                            } else if (response.status === 400) {
+                                await Swal.fire({
+                                    icon: 'error',
+                                    title: 'Datos incompletos',
+                                    text: payload.mensaje || 'Revisa los datos de la cita.',
+                                    confirmButtonColor: '#606eb2'
+                                });
+                            } else {
+                                await Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error al guardar la cita',
+                                    text: payload.mensaje || 'Ocurrió un error inesperado.',
+                                    confirmButtonColor: '#606eb2'
+                                });
+                            }
                         }
                     } catch (error) {
                         await Swal.fire({
                             icon: 'error',
                             title: 'Error de conexión',
-                            text: error.message || error,
+                            text: error.message || String(error),
                             confirmButtonColor: '#606eb2'
                         });
                     }
                 });
             });
-
         }
 
         function groupBy(array, keyFn) {
@@ -1071,7 +1169,9 @@
             const citaHoy = new Date(
               fechaCita.getFullYear(), fechaCita.getMonth(), fechaCita.getDate(), hh, mm, 0, 0
             );
-            const ahoraMasDiez = new Date(ahora.getTime() + 10 * 60 * 1000);
+
+            // Se cambio para que sea la hora actual
+            const ahoraMasDiez = new Date(ahora.getTime() * 60 * 1000);
 
             if (citaHoy <= ahoraMasDiez) {
               return { valido: false, mensaje: "La cita debe ser al menos 10 minutos más tarde que la hora actual." };

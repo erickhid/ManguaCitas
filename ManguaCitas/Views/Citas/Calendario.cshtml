@@ -48,21 +48,21 @@
 <div class="content">
     <div class="container-fluid">
         <!-- Botón para nueva cita -->
-        <div class="mb-3">
+        @* <div class="mb-3">
             <a asp-controller="Citas" asp-action="AgendarCitas" class="btn btn-primary">
                 Ver Cita
             </a>
-        </div>
+        </div> *@
 
-        @if (ViewBag.Rol == "Super" || ViewBag.Rol == "Admin" || ViewBag.MostrarFiltroEspecialidad == true)
-        {
+        @* @if (ViewBag.Rol == "Super" || ViewBag.Rol == "Admin" || ViewBag.MostrarFiltroEspecialidad == true)
+        { *@
             <div class="mb-2">
                 <label for="filtroEspecialidad">Filtrar por especialidad:</label>
                 <select id="filtroEspecialidad" class="form-select form-select-sm" style="max-width: 300px;">
                     
                 </select>
             </div>
-        }
+        @* } *@
         
         @if (ViewBag.Rol == "Super" || ViewBag.Rol == "Admin")
         {
@@ -95,7 +95,7 @@
         $(document).ready(function () {
             const rol = '@ViewBag.Rol';
 
-            if (rol === 'Super' || rol === 'Admin') {
+            //if (rol === 'Super' || rol === 'Admin') {
                 $.post(`${basePath}/Cohorte/ObtenerEspecialidades`, { modo: 'Todas' }, function (data) {
                     const select = $("#filtroEspecialidad");
                     data.forEach(e => {
@@ -104,7 +104,7 @@
 
                     select.val("1").change(); // selecciona Medicina Interna por defecto
                 });
-            }
+            //}
         });
 
         $("#filtroEspecialidad").on("change", function () {
@@ -140,7 +140,7 @@
                 slotEventOverlap: true,
                 eventMaxStack: 11,
                 eventOrder: "title",
-                expandRows: true,
+                expandRows: true,                
                 views: {
                     resourceTimeGridDay: {
                         type: 'resourceTimeGrid',
@@ -160,11 +160,100 @@
                 buttonText: {
                     prev: 'Anterior',  // Texto personalizado para el botón "Anterior"
                     next: 'Siguiente', // Texto personalizado para el botón "Siguiente"
-                    today: 'Hoy',     // Texto personalizado para el botón "Hoy"
-                    // month: 'Mes',      // Texto personalizado para el botón "Mes"
-                    // week: 'Semana',    // Texto personalizado para el botón "Semana"
-                    // day: 'Día'         // Texto personalizado para el botón "Día"
+                    today: 'Hoy',     // Texto personalizado para el botón "Hoy"                    
                 },
+                resourceOrder: function (a, b) {
+                    // props extendidas seguras
+                    var extA = (a && a.extendedProps) ? a.extendedProps : {};
+                    var extB = (b && b.extendedProps) ? b.extendedProps : {};
+
+                    // 1) Prioridad por estado (activos primero, ausentes después)
+                    var estadoA = (typeof extA.estado !== 'undefined')
+                                    ? extA.estado
+                                    : ((typeof a.estado !== 'undefined') ? a.estado : 'Disponible');
+                    var estadoB = (typeof extB.estado !== 'undefined')
+                                    ? extB.estado
+                                    : ((typeof b.estado !== 'undefined') ? b.estado : 'Disponible');
+                    var priA = (estadoA === 'Ausente') ? 1 : 0;
+                    var priB = (estadoB === 'Ausente') ? 1 : 0;
+                    if (priA !== priB) return priA - priB;
+
+                    // 2) Luego por 'order' numérico (o id)
+                    var ordA = (typeof a.order !== 'undefined') ? a.order
+                            : (typeof extA.order !== 'undefined') ? extA.order
+                            : (Number(a.id) || 0);
+                    var ordB = (typeof b.order !== 'undefined') ? b.order
+                            : (typeof extB.order !== 'undefined') ? extB.order
+                            : (Number(b.id) || 0);
+                    if (ordA !== ordB) return ordA - ordB;
+
+                    // 3) Fallbacks estables
+                    var idA = Number(a.id) || 0;
+                    var idB = Number(b.id) || 0;
+                    if (idA !== idB) return idA - idB;
+
+                    var titleA = (a && a.title) ? String(a.title) : '';
+                    var titleB = (b && b.title) ? String(b.title) : '';
+                    return titleA.localeCompare(titleB, 'es');
+                },
+                resourceLabelContent: function (arg) {
+                    const ep = arg.resource.extendedProps || {};
+                    const estado = ep.estado || 'Disponible';
+                    const bg = ep.color || (estado === 'Ausente' ? '#f8d7da' : '');
+                    const fg = ep.textColor || (estado === 'Ausente' ? '#842029' : '');
+                    const n = (typeof ep.citasDia === 'number') ? ep.citasDia : 0;
+
+                    // Contenedor vertical (2 líneas)
+                    const wrap = document.createElement('div');
+                    wrap.style.display = 'flex';
+                    wrap.style.flexDirection = 'column';
+                    wrap.style.gap = '4px';
+                    wrap.style.padding = '4px 6px';
+                    wrap.style.borderRadius = '4px';
+                    wrap.style.overflow = 'hidden';
+                    if (bg) wrap.style.backgroundColor = bg;
+                    if (fg) wrap.style.color = fg;
+
+                    // Línea 1: nombre (clamp a 2 líneas con ellipsis)
+                    const name = document.createElement('div');
+                    name.textContent = arg.resource.title;
+                    name.style.display = '-webkit-box';
+                    name.style.webkitLineClamp = '2';
+                    name.style.webkitBoxOrient = 'vertical';
+                    name.style.overflow = 'hidden';
+                    name.style.wordBreak = 'break-word';
+                    name.style.lineHeight = '1.15';
+
+                    // Línea 2: meta (citas del día)
+                    const meta = document.createElement('div');
+                    meta.style.fontSize = '.8rem';
+                    meta.style.display = 'flex';
+                    meta.style.alignItems = 'center';
+                    meta.style.gap = '6px';
+
+                    const label = document.createElement('span');
+                    label.textContent = 'Citas:';
+
+                    const badge = document.createElement('span');
+                    badge.textContent = String(n);
+                    badge.style.display = 'inline-block';
+                    badge.style.minWidth = '22px';
+                    badge.style.textAlign = 'center';
+                    badge.style.padding = '2px 8px';
+                    badge.style.borderRadius = '999px';
+                    badge.style.fontWeight = '700';
+                    badge.style.color = '#fff';
+                    badge.style.backgroundColor = (estado === 'Ausente') ? '#dc3545' : '#0d6efd';
+
+                    meta.appendChild(label);
+                    meta.appendChild(badge);
+
+                    wrap.appendChild(name);
+                    wrap.appendChild(meta);
+
+                    return { domNodes: [wrap] };
+                },
+
                 resources: function (fetchInfo, successCallback, failureCallback) {
                     const idMedicoSeleccionado = $('#filtroMedico').val() || null;
                     // console.log("Llamando a ObtenerMedicosComoRecursos con:", {
@@ -182,13 +271,35 @@
                             fecha: fetchInfo.startStr
                         },
                         success: function (data) {
-                            //console.log("Recursos devueltos:", data);
-                            if (Array.isArray(data) && data.length > 0) {
-                                successCallback(data);
-                            } else {
-                                console.warn("No se devolvieron recursos.");
-                                successCallback([]); // evita que el calendario se rompa
-                            }
+                            const processed = (Array.isArray(data) ? data : []).map(r => {
+                            const esAusente = (r.estado === 'Ausente') ? 1 : 0;
+                            const idNum = Number(r.id) || 0;
+                            const order = esAusente * 1000000 + idNum; // activos < ausentes; luego por IdMedico
+
+                            return {
+                                id: String(r.id),          //importante: id como string
+                                title: r.title,
+                                order,                     //top-level para resourceOrder
+                                eventColor: r.color || undefined,
+                                eventTextColor: r.textColor || undefined,
+                                extendedProps: {
+                                estado: r.estado || 'Disponible',
+                                color: r.color || null,
+                                textColor: r.textColor || null,
+                                citasDia: (typeof r.citasDia === 'number') ? r.citasDia : 0,
+                                order                      //también en extendedProps (por si acaso)
+                                }
+                            };
+                            });
+
+                            // Ordena ANTES de entregar a FC (doble cinturón)
+                            processed.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+                            //console.log("Recursos PROCESADOS (ordenados):",
+                            //processed.map(r => ({ id: r.id, order: r.order, estado: r.extendedProps.estado, title: r.title }))
+                            //);
+
+                            successCallback(processed);
                         },
                         error: function (xhr, status, error) {
                             console.error("Error cargando médicos:", error);
@@ -258,17 +369,13 @@
                     info.el.style.margin = "1px";
                     info.el.style.boxSizing = "border-box";
                     info.el.style.height = "100%"; // permite al contenido ocupar todo el bloque
-
+                    
+                    
                     const idMedico = parseInt(info.event.extendedProps.idMedico) || 0;
                     const offsetPorMedico = (idMedico % 10) * 2; // da un pequeño desplazamiento horizontal
                     info.el.style.marginLeft = offsetPorMedico + "px";
 
-                    // Log para depuración
-                    // console.log("Evento renderizado:", {
-                    //     title: info.event.title,
-                    //     width: info.el.style.width,
-                    //     left: info.el.style.left
-                    // });
+                    
                 },
                 eventContent: function (arg) {
                     const esMedico = '@ViewBag.EsMedico';
@@ -277,6 +384,15 @@
                         const title = arg.event.title;
                         const nombreMedico = arg.event.extendedProps.nombreMedico;
                         const color = obtenerColorHex(arg.event.extendedProps.colorCohorte);
+                        console.log('EP:', arg.event.extendedProps); // Comprueba que exista "atendida"
+
+                        const ep = arg.event.extendedProps || {};
+                        // Normaliza a booleano robusto: true, "true", 1, "1", "S"
+                        const atendida = ep.atendida === true ||
+                                            ep.atendida === 1 ||
+                                            String(ep.atendida).toLowerCase().trim() === 'true' ||
+                                            String(ep.atendida).trim() === '1' ||
+                                            String(ep.atendida).toUpperCase().trim() === 'S';
 
                         const container = document.createElement('div');
                         container.style.backgroundColor = color || '#6c757d';
@@ -285,19 +401,34 @@
                         container.style.color = 'white';
                         container.style.overflow = 'hidden';
                         container.style.textOverflow = 'ellipsis';
-                        container.style.whiteSpace = 'pre-wrap'; // permite saltos de línea si hay espacios
-                        container.style.wordBreak = 'break-word'; // fuerza corte de palabra si es necesario
+                        container.style.whiteSpace = 'pre-wrap';
+                        container.style.wordBreak = 'break-word';
                         container.style.display = 'flex';
                         container.style.flexDirection = 'column';
                         container.style.justifyContent = 'center';
                         container.style.width = '100%';
+                        container.style.position = 'relative'; // ← necesario para la insignia
+                        container.style.height = '100%';   // ← llenar alto disponible
+                        container.style.gap = '6px';
+                        container.style.padding = '6px 8px';
+                        //container.style.flex = '1 1 auto'; // ← participar del flex del wrapper
+                        container.style.fontSize = '0.95rem';
+
+                        // Estilo extra si ya fue atendida
+                        if (atendida) {
+                            container.style.opacity = '0.85';
+                            container.style.border = '2px solid #198754'; // verde
+                        }
 
                         const linea1 = document.createElement('div');
-                        linea1.style.fontWeight = 'bold';
-                        linea1.style.fontSize = 'small';
+                        //linea1.style.fontWeight = 'bold';
+                        linea1.style.fontSize = '0.8rem';
+                        
 
+                        // Preparamos línea 2 (la usaremos solo si atendida)
                         const linea2 = document.createElement('div');
-                        linea2.style.fontSize = 'x-small';
+                        linea2.style.fontSize = '0.8rem';   // ← un poco más grande                        
+                        linea2.style.marginTop = '2px';     // ← espacio con la línea 1
 
                         if (esMedico === 'SI') {
                             const link = document.createElement('a');
@@ -311,12 +442,40 @@
                             linea1.innerText = title;
                         }
 
-                        linea2.innerText = nombreMedico;
                         container.appendChild(linea1);
-                        //container.appendChild(linea2);
+
+                        // 🔰 Insignia + texto “Atendida”
+                        if (atendida) {
+                            // linea2.textContent = 'Atendida';
+                            // container.appendChild(linea2);
+
+                            const badge = document.createElement('span');
+                            // Usa Font Awesome si está disponible:
+                            badge.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
+                            // Fallback si FA no está cargado:
+                            if (!badge.querySelector('i')) badge.textContent = '✓';
+
+                            badge.style.position = 'absolute';
+                            badge.style.top = '2px';
+                            badge.style.right = '2px';
+                            badge.style.width = '18px';
+                            badge.style.height = '18px';
+                            badge.style.display = 'inline-flex';
+                            badge.style.alignItems = 'center';
+                            badge.style.justifyContent = 'center';
+                            badge.style.borderRadius = '50%';
+                            badge.style.background = '#198754';
+                            badge.style.color = '#fff';
+                            badge.style.fontSize = '10px';
+                            badge.style.lineHeight = '18px';
+                            badge.style.boxShadow = '0 0 0 1px rgba(0,0,0,.15)';
+
+                            container.appendChild(badge);
+                        }
+
+                        console.log("Cita atendida: ", atendida);
 
                         return { domNodes: [container] };
-
                     } else if (arg.view.type === 'dayGridMonth') {
                         // Crear un contenedor para la fila clickeable
                         const rowContainer = document.createElement('div');

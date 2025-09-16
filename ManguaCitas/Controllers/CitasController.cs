@@ -10,6 +10,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NuGet.Protocol;
 using System.Data;
+using System.Data.Common;
 
 namespace ManguaCitas.Controllers
 {
@@ -83,6 +84,19 @@ namespace ManguaCitas.Controllers
                             {
                                 while (await reader.ReadAsync())
                                 {
+                                    //robusto: Atendida puede venir como bit/bool/int
+                                    bool atendida = false;
+                                    if (!reader.IsDBNull(reader.GetOrdinal("Atendida")))
+                                    {
+                                        var raw = reader["Atendida"];
+                                        if (raw is bool b) atendida = b;
+                                        else
+                                        {
+                                            int n;
+                                            if (int.TryParse(raw.ToString(), out n)) atendida = (n != 0);
+                                        }
+                                    }
+
                                     eventos.Add(new
                                     {
                                         id = reader["Id"].ToString(),
@@ -94,7 +108,8 @@ namespace ManguaCitas.Controllers
                                         {
                                             idPaciente = reader["CodigoPaciente"].ToString(),
                                             nombreMedico = reader["NombreMedico"].ToString(),
-                                            colorCohorte = reader["ColorCohorte"].ToString()
+                                            colorCohorte = reader["ColorCohorte"].ToString(),
+                                            atendida = atendida
                                         }
                                     });
                                 }
@@ -136,8 +151,7 @@ namespace ManguaCitas.Controllers
 
             if (rol == "Usuario" && !string.IsNullOrEmpty(usuario))
             {
-                var especialidades = _context.MedicosEspecialidades
-                    .Where(me => me.IdMedico == idMedico)
+                var especialidades = _context.MedicosEspecialidades                    
                     .Select(me => me.IdEspecialidad)
                     .Distinct()
                     .ToList();
@@ -261,10 +275,22 @@ namespace ManguaCitas.Controllers
                         {
                             while (await reader.ReadAsync())
                             {
+                                int id = reader.GetInt32(reader.GetOrdinal("id"));
+                                string title = reader.GetString(reader.GetOrdinal("title"));
+
+                                string estado = TryGetString(reader, "estado");
+                                string color = TryGetString(reader, "color");
+                                string textColor = TryGetString(reader, "textColor");
+                                int? citasDia = TryGetInt(reader, "citasDia");
+
                                 recursos.Add(new
                                 {
-                                    id = reader.GetInt32(0),
-                                    title = reader.GetString(1)
+                                    id,
+                                    title,
+                                    estado,
+                                    color,
+                                    textColor,
+                                    citasDia
                                 });
                             }
                         }
@@ -283,6 +309,24 @@ namespace ManguaCitas.Controllers
             }
         }
 
+        static string TryGetString(DbDataReader r, string column)
+        {
+            try
+            {
+                int ord = r.GetOrdinal(column);
+                return r.IsDBNull(ord) ? null : r.GetString(ord);
+            }
+            catch (IndexOutOfRangeException)
+            {
+                return null;
+            }
+        }
+
+        static int? TryGetInt(DbDataReader r, string column)
+        {
+            try { var i = r.GetOrdinal(column); return r.IsDBNull(i) ? (int?)null : r.GetInt32(i); }
+            catch { return null; }
+        }
 
         [HttpGet]
         public async Task<IActionResult> ObtenerMedicosPorEspecialidad(int idEspecialidad)
