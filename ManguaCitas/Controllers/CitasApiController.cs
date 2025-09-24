@@ -90,12 +90,10 @@ namespace ManguaCitas.Controllers
             catch (SqlException ex) // errores del motor SQL
             {
                 // Colisiones / contienda conocidas → 409 Conflict
-                if (ex.Number is 2601 or 2627             // índice único
-                    or 50000 or 50001 or 50002 or 50003   // THROW del SP (candado/ocupado)
-                    or 1205)                               // deadlock víctima
+                if ((ex.Number >= 50000 && ex.Number < 50100) || ex.Number is 2601 or 2627 or 1205)                               // deadlock víctima
                 {
                     // Mensaje claro para el cliente (sin stack trace)
-                    return Conflict(new { ok = false, mensaje = ex.Message });
+                    return Conflict(new { ok = false, codigo = ex.Number, mensaje = ex.Message });
                 }
 
                 // Otros errores SQL → 500
@@ -804,6 +802,62 @@ namespace ManguaCitas.Controllers
                 return StatusCode(500, "Error al obtener horarios por médico");
             }
         }
+
+        public class CancelarCitaDto
+        {
+            public int IdCita { get; set; }
+        }
+
+        [HttpPost("CancelarCita")]
+        public async Task<IActionResult> CancelarCita(
+            [FromForm] int idCita,
+            [FromForm] string motivoCambio)
+
+        {
+            if (idCita <= 0)
+                return BadRequest(new { success = false, mensaje = "Id de cita inválido." });
+
+            var usuario = HttpContext.User?.Identity?.Name ?? "anonimo";
+
+            try
+            {
+                using var conn = new SqlConnection(_context.Database.GetDbConnection().ConnectionString);
+                using var cmd = new SqlCommand("dbo.sp_CancelaCita", conn) { CommandType = CommandType.StoredProcedure };
+
+                cmd.Parameters.AddWithValue("@IdCita", idCita);
+                cmd.Parameters.AddWithValue("@UsuarioRegistro", (object)usuario ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@MotivoCambio",
+                    string.IsNullOrWhiteSpace(motivoCambio) ? (object)DBNull.Value : motivoCambio);
+
+                await conn.OpenAsync();
+                var result = await cmd.ExecuteScalarAsync();
+                var afectadas = (result == null || result == DBNull.Value) ? 0 : Convert.ToInt32(result);
+
+                if (afectadas > 0)
+                    return Ok(new { success = true, mensaje = "Cita cancelada correctamente." });
+
+                return NotFound(new
+                {
+                    success = false,
+                    mensaje = "No se actualizó ninguna cita (puede que no exista o ya esté cancelada)."
+                });
+            }
+            catch (SqlException ex)
+            {
+                // Muestra el mensaje del SP si lanzó RAISERROR
+                return StatusCode(500, new { success = false, mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    mensaje = "Error al cancelar la cita.",
+                    detalle = ex.Message
+                });
+            }
+        }
+
     }
 
 }

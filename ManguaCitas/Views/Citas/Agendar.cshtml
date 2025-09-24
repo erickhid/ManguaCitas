@@ -116,6 +116,14 @@
                 <i class="fas fa-plus-circle"></i> Nueva cita
             </button>
 
+            
+
+            <button class="btn btn-coral" id="btnRecargarCitas">
+                <i class="fas fa-history"></i> Modificar citas existentes
+            </button>
+        </div>
+
+        <div id="BtnContainer" class="d-flex gap-2 mb-3" style="display: none;">
             <button class="btn btn-primary" id="btnVerSemanalMedico">
                 <i class="fas fa-calendar-week"></i> Ver disponibilidad semanal
             </button>
@@ -126,10 +134,6 @@
 
             <button id="btnVerHorariosMedicos" class="btn btn-primary">
                 <i class="fas fa-book-medical"></i> Ver horarios por médicos
-            </button>
-
-            <button class="btn btn-info" id="btnRecargarCitas">
-                <i class="fas fa-history"></i> Ver citas existentes
             </button>
         </div>
 
@@ -161,11 +165,14 @@
                         </tr>
                     </tbody>
                 </table>
-                @* <div class="mt-3 text-right">
-                    <button class="btn btn-primary" id="btnModificarCita">
-                        <i class="fas fa-edit"></i> Modificar
+                <div class="mt-3 text-right">
+                    <button class="btn btn-danger btn-sm" id="btnCancelarCita">
+                        <i class="fas fa-ban me-1"></i> Cancelar cita
                     </button>
-                </div> *@
+                    @* <button class="btn btn-primary" id="btnModificarCita">
+                        <i class="fas fa-edit"></i> Modificar
+                    </button>*@
+                </div> 
             </div>
         </div>
 
@@ -311,6 +318,9 @@
 
 @section Scripts {
     <script>
+        // Al inicio de tu <script>
+        if (typeof window.__puedeCargarHorarios === 'undefined') window.__puedeCargarHorarios = false;
+
         if (typeof window.__vistaHorarios === 'undefined') window.__vistaHorarios = null;
         // 'uno-medico' | 'todos-semanal' | 'todos-dia'
         if (typeof window.__preferirFechaInput === 'undefined') window.__preferirFechaInput = false;
@@ -400,6 +410,17 @@
             }
         }
 
+        function setBtnContainerVisible(show) {
+          const el = document.getElementById('BtnContainer');
+          if (!el) return;
+          if (show) {
+            el.classList.remove('d-none');
+            el.classList.add('d-flex');
+          } else {
+            el.classList.remove('d-flex');
+            el.classList.add('d-none');
+          }
+        }
 
 
         function obtenerNombreMedico(idMedicoParam, jsonMedicos) {
@@ -429,6 +450,7 @@
         const apiBase = `${basePath}/api/CitasApi`;
 
         const btnNuevaCita = document.getElementById("btnNuevaCita");
+        const BtnContainer = document.getElementById("BtnContainer")
         const citaCard = document.getElementById("citaExistenteCard");
 
         const tdIdCita = document.getElementById("tdIdCita");
@@ -443,12 +465,16 @@
         let fechaBase;
         
         btnNuevaCita.addEventListener("click", async function () {
+            window.__puedeCargarHorarios = true;
+            setBtnContainerVisible(true);
             // 1. Borrar contenido
             tdIdCita.innerHTML = "";
             tdFechaCita.innerHTML = "";
             tdHoraCita.innerHTML = "";
             tdIDMedicoCita.innerHTML = "";
             tdMedicoCita.innerHTML = "";
+
+            BtnContainer.style.display = "block";
 
             // 2. Ocultar la tarjeta
             citaCard.style.display = "none";
@@ -497,8 +523,13 @@
         document.getElementById("btnRecargarCitas").addEventListener("click", recargarCitasExistentes);
 
         async function recargarCitasExistentes() {
+            window.__puedeCargarHorarios = true;
+            setBtnContainerVisible(true)
+            
             const idPaciente = (document.getElementById("idpaciente")?.textContent || "").trim();
             const idEspecialidad = document.getElementById("cohorteSelect")?.value;
+
+            BtnContainer.style.display = "block";
 
             if (!idPaciente) {
                 await Swal.fire({
@@ -592,6 +623,9 @@
 
 
         document.getElementById("buscarBtn").addEventListener("click", async () => {
+            window.__puedeCargarHorarios = false;
+            setBtnContainerVisible(false)
+            BtnContainer.style.display = "none";
             const nhc = document.getElementById("nhcInput").value;
             if (!nhc) return;
 
@@ -780,6 +814,7 @@
         });
 
         document.getElementById("medicoSelect").addEventListener("change", async (e) => {
+             if (!window.__puedeCargarHorarios) return;
             const idPaciente = document.getElementById("idpaciente").textContent;
             const fecha = document.getElementById("fechaCita").value;
             const idMedicoSeleccionado = e.target.value; // ✅ Médico elegido manualmente
@@ -808,6 +843,7 @@
 
         document.getElementById("fechaCita").addEventListener("change", async (e) => {
           if (window.__limpiezaEnCurso) return;
+          if (!window.__puedeCargarHorarios) return;   // ⬅️ no cargar horarios hasta que el usuario lo habilite
 
           const fecha = e.target.value;       // yyyy-MM-dd
           window.__preferirFechaInput = true; // el usuario cambió manualmente
@@ -1076,20 +1112,22 @@
                             let payload;
                             try { payload = JSON.parse(raw); } catch { payload = { mensaje: raw }; }
 
+                            //console.log("Error que trae: ", response.status)
+
                             if (response.status === 409) {
                                 // Colisión del sub-bloque (índice único / applock)
                                 await Swal.fire({
                                     icon: 'warning',
-                                    title: 'Sub-bloque ocupado',
+                                    title: 'Horario ocupado',
                                     text: payload.mensaje || 'Otro usuario tomó este horario hace segundos. Elige otro.',
                                     confirmButtonColor: '#606eb2'
                                 });
 
                                 // Refresca la disponibilidad para mostrar el sub-bloque ya tomado
-                                await refrescarInfoCita(idPaciente, {
-                                    modo: 'unMedico',
-                                    fechaBase: fecha
-                                });
+                                // await refrescarInfoCita(idPaciente, {
+                                //     modo: 'unMedico',
+                                //     fechaBase: fecha
+                                // });
                             } else if (response.status === 400) {
                                 await Swal.fire({
                                     icon: 'error',
@@ -1098,6 +1136,8 @@
                                     confirmButtonColor: '#606eb2'
                                 });
                             } else {
+                                console.debug('GuardarCita status:', response.status, 'raw:', raw);
+
                                 await Swal.fire({
                                     icon: 'error',
                                     title: 'Error al guardar la cita',
@@ -1228,8 +1268,10 @@
         }
 
         document.getElementById("btnVerDisponibilidadTodos").addEventListener("click", async () => {
-          const fechaBase = document.getElementById("fechaCita").value;
-          await cargarDisponibilidadTodos(fechaBase);
+            window.__puedeCargarHorarios = true;
+            setBtnContainerVisible(true)
+            const fechaBase = document.getElementById("fechaCita").value;
+            await cargarDisponibilidadTodos(fechaBase);
         });
 
 
@@ -2034,8 +2076,7 @@
             }
 
             // 3 Lista de citas + foco (NO usar data.cita suelto)
-            const citas = Array.isArray(data.citas) ? data.citas
-              : [];
+            const citas = Array.isArray(data.citas) ? data.citas : (data.cita ? [data.cita] : []);
             window.__citasCohorte = citas;
             window.__citaIndex = 0;
 
@@ -2082,14 +2123,19 @@
 
             // 5 Tarjeta de citas existentes (lista paginada 1x1)
             if (citas.length > 0) {
-                // opcional: sincronizar el input con la cita en foco
-                document.getElementById("fechaCita").value = citaFoco?.fecha || document.getElementById("fechaCita").value;
-
-                renderCitaEnTarjeta();
-                updateCitaPagerUI();
+                // Mostrar tarjeta
                 document.getElementById("citaExistenteCard").style.display = "block";
+
+                // ⚠️ Primero asegura el pager...
+                ensureCitaPager();
+
+                // ...luego setea fecha y pinta la primera cita
+                document.getElementById("fechaCita").value = citas[0].fecha;
+                renderCitaEnTarjeta(); // <-- dentro pon al final updateCitaPager();
+
             } else {
                 document.getElementById("citaExistenteCard").style.display = "none";
+                // Limpia campos si aplica
                 document.getElementById("tdIdCita").textContent = "";
                 document.getElementById("tdFechaCita").textContent = "";
                 document.getElementById("tdHoraCita").textContent = "";
@@ -2099,98 +2145,40 @@
 
             // 6 Mostrar la sección de cita
             document.getElementById("datosCita").style.display = "block";
-
-            // 🔧 Asegurar controles de paginación en la tarjeta (una sola vez)
-            const cardBody = document.querySelector("#citaExistenteCard .card-body");
-            if (cardBody && !document.getElementById("citaPagerRow")) {
-                const pager = document.createElement("div");
-                pager.id = "citaPagerRow";
-                pager.className = "cita-pager d-flex justify-content-between align-items-center mt-2";
-                pager.innerHTML = `
-                  <div class="small text-muted" id="citaPagerInfo"></div>
-                  <div class="d-flex align-items-center">
-                    <button id="btnCitaPrev" type="button" class="btn btn-secondary">&laquo; Anterior</button>
-                    <span id="citaPagerCount" class="count-pill mx-2">1/1</span>
-                    <button id="btnCitaNext" type="button" class="btn btn-secondary">Siguiente &raquo;</button>
-                  </div>
-                `;
-                cardBody.appendChild(pager);
-
-                // Eventos
-                document.getElementById("btnCitaPrev").addEventListener("click", async () => {
-                    if (!(window.__citasCohorte && window.__citaIndex > 0)) return;
-
-                    window.__citaIndex--;
-                    renderCitaEnTarjeta();
-                    updateCitaPagerUI();
-
-                    const foco = getCitaActual();
-                    if (foco && foco.fecha) {
-                    const input = document.getElementById("fechaCita");
-                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
-
-                    // sincroniza médico del foco
-                    setMedicoFocoDesdeCita(foco);
-
-                    window.__preferirFechaInput = true;       // prioriza el input como fuente
-                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
-                    }
-                });
-
-                document.getElementById("btnCitaNext").addEventListener("click", async () => {
-                    if (!(window.__citasCohorte && window.__citaIndex < window.__citasCohorte.length - 1)) return;
-
-                    window.__citaIndex++;
-                    renderCitaEnTarjeta();
-                    updateCitaPagerUI();
-
-                    const foco = getCitaActual();
-                    if (foco && foco.fecha) {
-                    const input = document.getElementById("fechaCita");
-                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
-
-                    // sincroniza médico del foco
-                    setMedicoFocoDesdeCita(foco);
-
-                    window.__preferirFechaInput = true;       // prioriza el input como fuente
-                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
-                    }
-                });
-            }
-
+            
             if (!window.__vistaHorarios) {
-              window.__vistaHorarios = 'uno-medico';
+                window.__vistaHorarios = 'uno-medico';
             }
             setTituloHorarios('uno-medico');
             document.getElementById('tablaHorarios')?.removeAttribute('data-view');
 
             // 6️⃣ Recalcular y renderizar horarios del médico seleccionado
-            const fechas = await obtenerDiasHabilesDesde(fechaBase, 5, 5);
-            const idMedico = medicoSelect.value;
+            // ⬇️ SOLO si está habilitado, pedimos horarios y renderizamos
+            if (window.__puedeCargarHorarios) {
+                const fechas = await obtenerDiasHabilesDesde(opciones.fechaBase, 5, 5);
+                const idMedico = document.getElementById("medicoSelect").value;
 
-            const horariosResponse = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
+                const horariosResponse = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    idMedico: idMedico,
-                    idEspecialidad: parseInt(idEspecialidad),
-                    fechas: fechas.map(f => ({
-                        fecha: parseFechaSinHora(f.fecha),
-                        estado: f.estado
-                    }))
+                    idMedico,
+                    idEspecialidad: parseInt(document.getElementById("cohorteSelect").value || "0"),
+                    fechas: fechas.map(f => ({ fecha: parseFechaSinHora(f.fecha), estado: f.estado }))
                 })
-            });
+                });
+                const horariosActualizados = await horariosResponse.json();
 
-            const horariosActualizados = await horariosResponse.json();
-            //debugger
-
-
-            if (window.__vistaHorarios === 'todos-semanal') {
-                await cargarDisponibilidadTodos(fechaBase);           // vuelve a pintar la vista "todos (semana)"
-            } else if (window.__vistaHorarios === 'todos-dia') {
-                await cargarHorarioTodosMedicosConFecha(fechaBase);   // vuelve a pintar "todos (un día)"
+                if (window.__vistaHorarios === 'todos-semanal') {
+                    await cargarDisponibilidadTodos(opciones.fechaBase);
+                } else if (window.__vistaHorarios === 'todos-dia') {
+                    await cargarHorarioTodosMedicosConFecha(opciones.fechaBase);
+                } else {
+                    await renderHorarios(horariosActualizados);
+                }
             } else {
-                await renderHorarios(horariosActualizados);           // 1 médico (semana)
+                // Asegura oculto mientras no esté habilitado
+                document.getElementById("tablaHorarios").style.display = "none";
             }
 
         }
@@ -2258,9 +2246,9 @@
             document.getElementById("tdIDMedicoCita").textContent = c.idMedico ?? "";
             document.getElementById("tdMedicoCita").textContent = c.nombreMedico ?? "";
 
-            // Paginación
-            const info = document.getElementById("citaPagerInfo");
-            if (info) info.textContent = `${i + 1} / ${lista.length}`;
+            // // Paginación
+            // const info = document.getElementById("citaPagerInfo");
+            // if (info) info.textContent = `${i + 1} / ${lista.length}`;
 
             const prev = document.getElementById("btnCitaPrev");
             const next = document.getElementById("btnCitaNext");
@@ -2285,6 +2273,8 @@
         document.addEventListener('click', async (e) => {
             const btn = e.target.closest('#btnVerHorariosMedicos');
             if (!btn) return;
+             window.__puedeCargarHorarios = true;
+             setBtnContainerVisible(true)
 
             if (window.__limpiezaEnCurso) return;
             window.__modoVerMedicosActivo = true;
@@ -2587,7 +2577,11 @@
         });
 
         async function limpiarPantallaCitas() {
+
           window.__limpiezaEnCurso = true;
+          window.__puedeCargarHorarios = false;
+          setBtnContainerVisible(false)
+          BtnContainer.style.display = "none";
 
           // 0) Cerrar/disponer tooltips activos (Bootstrap 5)
           try {
@@ -2722,38 +2716,213 @@
         }
 
         function setTituloHorarios(tipo) {
-          const map = {
-            'uno-medico'   : 'Disponibilidad Semanal',             // 1 médico (ventana de ±5 días)
-            'todos-semanal': 'Disponibilidad de Todos',            // todos los médicos (ventana)
-            'todos-dia'    : 'Disponibilidad de Todos los médicos' // todos los médicos en un día
-          };
-          const el = document.getElementById('tituloHorarios');
-          if (el) el.textContent = map[tipo] || String(tipo || 'Disponibilidad');
+            const map = {
+                'uno-medico'   : 'Disponibilidad Semanal',             // 1 médico (ventana de ±5 días)
+                'todos-semanal': 'Disponibilidad de Todos',            // todos los médicos (ventana)
+                'todos-dia'    : 'Disponibilidad de Todos los médicos' // todos los médicos en un día
+            };
+            const el = document.getElementById('tituloHorarios');
+            if (el) el.textContent = map[tipo] || String(tipo || 'Disponibilidad');
         }
 
         async function refrescarVistaActual(fechaISO) {
-          console.debug('refrescarVistaActual', { vista: window.__vistaHorarios, fechaISO });
-          switch (window.__vistaHorarios) {
-            case 'uno-medico': {
-              const idMedico = document.getElementById('medicoSelect').value;
-              if (!validarSeleccionMedicoYFecha(fechaISO, idMedico)) return;
-              await cargarHorariosDesde(fechaISO, idMedico);
-              break;
+            console.debug('refrescarVistaActual', { vista: window.__vistaHorarios, fechaISO });
+            switch (window.__vistaHorarios) {
+                case 'uno-medico': {
+                    const idMedico = document.getElementById('medicoSelect').value;
+                    if (!validarSeleccionMedicoYFecha(fechaISO, idMedico)) return;
+                    await cargarHorariosDesde(fechaISO, idMedico);
+                    break;
+                }
+                case 'todos-semanal': {
+                    await cargarDisponibilidadTodos(fechaISO);
+                    break;
+                }
+                case 'todos-dia': {
+                    await cargarHorarioTodosMedicosConFecha(fechaISO);
+                    break;
+                }
+                default:
+                    break;
             }
-            case 'todos-semanal': {
-              await cargarDisponibilidadTodos(fechaISO);
-              break;
-            }
-            case 'todos-dia': {
-              await cargarHorarioTodosMedicosConFecha(fechaISO);
-              break;
-            }
-            default:
-              break;
-          }
         }
 
+        function getCitaActual() {
+            const arr = window.__citasCohorte || [];
+            const i = window.__citaIndex || 0;
+            return (arr.length > 0 && i >= 0 && i < arr.length) ? arr[i] : null;
+        }
 
+        // Click delegado para evitar doble-bindings
+        document.addEventListener('click', async (e) => {
+          const btn = e.target.closest('#btnCancelarCita');
+          if (!btn) return;
+
+          // Obtener la cita en foco (usa lo que ya tienes)
+          const citaFoco = (window.__citasCohorte && window.__citasCohorte[window.__citaIndex]) || null;
+          const idCita = citaFoco?.idCita || document.getElementById('tdIdCita')?.textContent?.trim();
+          const cita = getCitaActual();
+
+          if (!idCita) {
+            await Swal.fire({
+                icon: 'warning',
+                title: 'Sin cita seleccionada',
+                text: 'No hay una cita en foco para cancelar.',
+                confirmButtonColor: '#606eb2'
+            });
+            return;
+          }
+
+          // Confirmación + motivo (opcional)
+          const { value: motivoCambio } = await Swal.fire({
+            title: 'Cancelar cita',
+            html: `<div class="text-center">
+                <b>Fecha:</b> ${cita.fecha}<br>
+                <b>Hora:</b> ${cita.hora}<br>
+                <b>Médico:</b> ${cita.nombreMedico || '(sin nombre)'}
+            </div>
+            <div class="mt-2">¿Seguro que desea cancelarla?</div>`,
+            icon: 'warning',
+            input: 'textarea',
+            inputLabel: 'Motivo de cancelación',
+            inputPlaceholder: 'Escriba el motivo…',
+            inputAttributes: { 'aria-label': 'Motivo de cancelación' },
+            showCancelButton: true,
+            confirmButtonText: 'Cancelar cita',
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Volver',
+            focusConfirm: false
+          });
+          if (motivoCambio === undefined) return; // canceló el diálogo
+
+          // Construir URL del endpoint (ajusta si lo tienes en otro controlador)
+          const cancelarUrl = `${apiBase}/CancelarCita`
+
+          try {
+            const resp = await fetch(cancelarUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+              body: new URLSearchParams({
+                idCita: String(idCita),
+                motivoCambio: motivoCambio || '' // si está vacío, el backend lo trata como NULL
+              })
+            });
+
+            const raw = await resp.text(); // <- lee texto para debug
+            let json = null;
+            try { json = JSON.parse(raw); } catch (_) {}
+
+            if (resp.ok && json?.success) {
+              await Swal.fire({
+                icon: 'success',
+                title: 'Cita cancelada',
+                text: json.mensaje || 'Se canceló correctamente.',
+                confirmButtonColor: '#606eb2'
+              });
+
+              // Refrescar la tarjeta/lista y la tabla de horarios
+              const idPaciente = document.getElementById('idpaciente')?.textContent?.trim();
+              const fechaBase = document.getElementById('fechaCita')?.value || new Date().toISOString().slice(0,10);
+              if (idPaciente && typeof refrescarInfoCita === 'function') {
+                await refrescarInfoCita(idPaciente, { modo: (window.__vistaHorarios || 'unMedico'), fechaBase });
+              }
+            } else {
+              await Swal.fire({
+                icon: 'error',
+                title: 'No se pudo cancelar',
+                text: (json && json.mensaje) || 'Intente nuevamente.',
+                confirmButtonColor: '#606eb2'
+              });
+            }
+          } catch (err) {
+            await Swal.fire({
+              icon: 'error',
+              title: 'Error de conexión',
+              text: err?.message || String(err),
+              confirmButtonColor: '#606eb2'
+            });
+          }
+        });
+
+        // function updateCitaPager() {
+        //     const total = window.__citasCohorte?.length ?? 0;
+        //     const idx = window.__citaIndex ?? 0;
+
+        //     const info = document.getElementById("citaPagerInfo");
+        //     if (info) info.textContent = total ? `${idx + 1}/${total}` : '0/0';
+
+
+        //     const prev = document.getElementById("btnCitaPrev");
+        //     const next = document.getElementById("btnCitaNext");
+        //     if (prev) prev.disabled = (total <= 1 || idx <= 0);
+        //     if (next) next.disabled = (total <= 1 || idx >= total - 1);
+        // }
+
+        function ensureCitaPager() {
+            const cardBody = document.querySelector("#citaExistenteCard .card-body");
+            if (!cardBody) return;
+
+            if (cardBody && !document.getElementById("citaPagerRow")) {
+                const pager = document.createElement("div");
+                pager.id = "citaPagerRow";
+                pager.className = "cita-pager d-flex justify-content-between align-items-center mt-2";
+                pager.innerHTML = `
+                  <div class="small text-muted" id="citaPagerInfo"></div>
+                  <div class="d-flex align-items-center">
+                    <button id="btnCitaPrev" type="button" class="btn btn-secondary">&laquo; Anterior</button>
+                    <span id="citaPagerCount" class="count-pill mx-2"></span>
+                    <button id="btnCitaNext" type="button" class="btn btn-secondary">Siguiente &raquo;</button>
+                  </div>
+                `;
+                cardBody.appendChild(pager);
+
+                // Eventos
+                document.getElementById("btnCitaPrev").addEventListener("click", async () => {
+                    if (!(window.__citasCohorte && window.__citaIndex > 0)) return;
+
+                    window.__citaIndex--;
+                    renderCitaEnTarjeta();
+                    updateCitaPagerUI();
+
+                    const foco = getCitaActual();
+                    if (foco && foco.fecha) {
+                    const input = document.getElementById("fechaCita");
+                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
+
+                    // sincroniza médico del foco
+                    setMedicoFocoDesdeCita(foco);
+
+                    window.__preferirFechaInput = true;       // prioriza el input como fuente
+                    if (!window.__puedeCargarHorarios) return;
+                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
+                    }
+                });
+
+                document.getElementById("btnCitaNext").addEventListener("click", async () => {
+                    if (!(window.__citasCohorte && window.__citaIndex < window.__citasCohorte.length - 1)) return;
+
+                    window.__citaIndex++;
+                    renderCitaEnTarjeta();
+                    updateCitaPagerUI();
+
+                    const foco = getCitaActual();
+                    if (foco && foco.fecha) {
+                    const input = document.getElementById("fechaCita");
+                    input.value = foco.fecha;                 // 📅 poner la fecha de la cita en foco
+
+                    // sincroniza médico del foco
+                    setMedicoFocoDesdeCita(foco);
+
+                    window.__preferirFechaInput = true;       // prioriza el input como fuente
+                    if (!window.__puedeCargarHorarios) return;
+                    await refrescarVistaActual(foco.fecha);   // 🔁 refresca la tabla según la vista activa
+                    }
+                });
+            }
+
+            // Siempre refresca el contador/estado una vez exista
+            updateCitaPagerUI();
+        }
 
     </script>
 }

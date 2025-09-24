@@ -185,7 +185,43 @@
             border-top: 1px solid rgba(255,255,255,0.06);
         }
 
+        /* Variante compatible con BS 5.0+ (variables + fallback explícito) */
+        .btn-coral {
+            /* Fallback explícito (por si tu BS no lee las vars) */
+            color: #fff;
+            background-color: #ff674d;
+            border-color: #ff674d;
+            /* Variables para BS 5.2+ */
+            --bs-btn-font-weight: 600;
+            --bs-btn-color: #fff;
+            --bs-btn-bg: #ff674d;
+            --bs-btn-border-color: #ff674d;
+            --bs-btn-hover-color: #fff;
+            --bs-btn-hover-bg: #e65d45; /* ~10% más oscuro */
+            --bs-btn-hover-border-color: #e65d45;
+            --bs-btn-active-color: #fff;
+            --bs-btn-active-bg: #cc523e; /* ~20% más oscuro */
+            --bs-btn-active-border-color: #cc523e;
+            --bs-btn-focus-shadow-rgb: 255,103,77;
+        }
 
+            /* Fallback de estados para BS 5.0/5.1 */
+            .btn-coral:hover {
+                color: #fff;
+                background-color: #e65d45;
+                border-color: #e65d45;
+            }
+
+            .btn-coral:active,
+            .btn-coral.active {
+                color: #fff;
+                background-color: #cc523e;
+                border-color: #cc523e;
+            }
+
+            .btn-coral:focus {
+                box-shadow: 0 0 0 .25rem rgba(255,103,77,.35);
+            }
     </style>
 </body>
 </html>

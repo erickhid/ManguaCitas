@@ -92,6 +92,29 @@
         let calendar; //variable global
         const basePath = document.body.dataset.basepath;
 
+        // recuerda: true = mostrar ausentes (default)
+        const _savedMostrarAusentes = localStorage.getItem('mostrarAusentes');
+        window.__mostrarAusentes = (_savedMostrarAusentes === '1');
+
+                // handler para el botón
+        function handleToggleAusentes() {
+            window.__mostrarAusentes = !window.__mostrarAusentes;
+            localStorage.setItem('mostrarAusentes', window.__mostrarAusentes ? '1' : '0');
+
+            // actualizar etiqueta del botón
+            calendar.setOption('customButtons', {
+            toggleAusentes: {
+                text: window.__mostrarAusentes ? 'Ocultar ausentes' : 'Mostrar ausentes',
+                click: handleToggleAusentes
+            }
+            });
+
+            // volver a cargar
+            calendar.refetchResources();
+            calendar.refetchEvents();
+        }
+
+
         $(document).ready(function () {
             const rol = '@ViewBag.Rol';
 
@@ -135,7 +158,9 @@
                 height: 650,
                 slotMinTime: '07:00:00',
                 slotMaxTime: '14:00:00',
-                slotDuration: '00:10:00',
+                slotLabelInterval: '00:20:00',
+                slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false }, // 07:00, 07:20...
+                snapDuration: '00:10:00',
                 eventOverlap: true,
                 slotEventOverlap: true,
                 eventMaxStack: 11,
@@ -145,17 +170,27 @@
                     resourceTimeGridDay: {
                         type: 'resourceTimeGrid',
                         duration: { days: 1 },
-                        buttonText: 'Vista Médicos'
+                        buttonText: 'Vista Médicos',
+                        slotDuration: '00:10:00',
+                        slotLabelInterval: '00:20:00',
+                        slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                        snapDuration: '00:10:00'
                     },
                     dayGridMonth: {
                         type: 'dayGridMonth',
                         buttonText: 'Vista Mensual'
                     }
                 },
+                customButtons: {
+                    toggleAusentes: {
+                        text: window.__mostrarAusentes ? 'Ocultar ausentes' : 'Mostrar ausentes',
+                        click: handleToggleAusentes
+                    }
+                },
                 headerToolbar: {
                     left: 'prev,next today',
                     center: 'title',
-                    right: 'dayGridMonth,resourceTimeGridDay'
+                    right: 'dayGridMonth,resourceTimeGridDay,toggleAusentes'
                 },
                 buttonText: {
                     prev: 'Anterior',  // Texto personalizado para el botón "Anterior"
@@ -295,11 +330,18 @@
                             // Ordena ANTES de entregar a FC (doble cinturón)
                             processed.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-                            //console.log("Recursos PROCESADOS (ordenados):",
-                            //processed.map(r => ({ id: r.id, order: r.order, estado: r.extendedProps.estado, title: r.title }))
-                            //);
+                            // 🔎 aplicar filtro según el toggle
+                            const mostrarAusentes = window.__mostrarAusentes !== false;
+                            const filtered = mostrarAusentes
+                                ? processed
+                                : processed.filter(r => (r.extendedProps?.estado || 'Disponible') !== 'Ausente');
 
-                            successCallback(processed);
+                            // (opcional) log para verificar
+                            // console.log('Recursos PROCESADOS (filtrados):', filtered.map(x => ({
+                            //     id: x.id, estado: x.extendedProps.estado, title: x.title
+                            // })));
+
+                            successCallback(filtered);
                         },
                         error: function (xhr, status, error) {
                             console.error("Error cargando médicos:", error);
@@ -384,7 +426,7 @@
                         const title = arg.event.title;
                         const nombreMedico = arg.event.extendedProps.nombreMedico;
                         const color = obtenerColorHex(arg.event.extendedProps.colorCohorte);
-                        console.log('EP:', arg.event.extendedProps); // Comprueba que exista "atendida"
+                        //console.log('EP:', arg.event.extendedProps); // Comprueba que exista "atendida"
 
                         const ep = arg.event.extendedProps || {};
                         // Normaliza a booleano robusto: true, "true", 1, "1", "S"
@@ -473,7 +515,7 @@
                             container.appendChild(badge);
                         }
 
-                        console.log("Cita atendida: ", atendida);
+                        //console.log("Cita atendida: ", atendida);
 
                         return { domNodes: [container] };
                     } else if (arg.view.type === 'dayGridMonth') {
