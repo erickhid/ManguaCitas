@@ -1,0 +1,71 @@
+﻿@model List<ManguaCitas.Controllers.SeguridadController.MenuEstadoDto>
+@{
+    ViewData["Title"] = "Permisos de Menú por Usuario";
+    var idUsuario = (int)ViewBag.IdUsuario;
+}
+
+<div class="card card-primary">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-user-shield"></i> Permisos de Menú — Usuario @idUsuario</h3>
+    </div>
+    <div class="card-body">
+        <div class="mb-2">
+            <a href="@Url.Action("BuscarUsuarios", "Seguridad")" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Volver a búsqueda
+            </a>
+        </div>
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>URL</th>
+                    <th style="width: 260px;">Override</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td><i class="@m.Icono"></i> @m.Titulo</td>
+                        <td>@m.Url</td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-outline-secondary @(m.Estado == "HEREDA" ? "active" : "")"
+                                        onclick="setOvr(@idUsuario, @m.IdMenu, 'HEREDA')">
+                                    Hereda
+                                </button>
+                                <button type="button" class="btn btn-outline-success @(m.Estado == "ALLOW" ? "active" : "")"
+                                        onclick="setOvr(@idUsuario, @m.IdMenu, 'ALLOW')">
+                                    Permitir
+                                </button>
+                                <button type="button" class="btn btn-outline-danger @(m.Estado == "DENY" ? "active" : "")"
+                                        onclick="setOvr(@idUsuario, @m.IdMenu, 'DENY')">
+                                    Denegar
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        async function setOvr(idUsuario, idMenu, permiso){
+          const form = new FormData();
+          form.append('idUsuario', idUsuario);
+          form.append('idMenu', idMenu);
+          form.append('permiso', permiso);
+
+          const res = await fetch('@Url.Action("SetOverrideMenu", "Seguridad")', { method:'POST', body: form });
+          if (!res.ok) {
+            alert('Error guardando override');
+            return;
+          }
+          // Opcional: feedback visual o recargar la fila/tabla
+          // location.reload();
+        }
+    </script>
+}

@@ -478,49 +478,124 @@ namespace ManguaCitas.Controllers
         [HttpGet("ObtenerDatosPacienteTS/{idPaciente}")]
         public async Task<IActionResult> ObtenerDatosPacienteTS(int idPaciente)
         {
-            var paciente = await (from p in _context.PacPacientesTs
-                                  join pais in _context.PacPais on p.IdPais equals pais.IdPais into paisJoin
-                                  from pais in paisJoin.DefaultIfEmpty()
-                                  join depto in _context.PacDepartamentos on p.IdDepartamento equals depto.IdDepartamento into deptoJoin
-                                  from depto in deptoJoin.DefaultIfEmpty()
-                                  join muni in _context.PacMunicipios on p.IdMunicipio equals muni.IdMunicipio into muniJoin
-                                  from muni in muniJoin.DefaultIfEmpty()
-                                  join zona in _context.PacZonas on p.IdZona equals zona.IdZona into zonaJoin
-                                  from zona in zonaJoin.DefaultIfEmpty()
-                                  where p.IdPaciente == idPaciente
-                                  select new
-                                  {
-                                      p.IdPaciente,
-                                      p.Nhc,
-                                      p.Direccion,
-                                      p.Observaciones,
-                                      p.IdPais,
-                                      p.IdDepartamento,
-                                      p.IdMunicipio,
-                                      p.IdZona,
-                                      PaisDescripcion = pais.PaisDescripcion,
-                                      DepartamentoDescripcion = depto.DepartamentoDescripcion,
-                                      MunicipioDescripcion = muni.MunicipioDescripcion,
-                                      ZonaDescripcion = zona.ZonaDescripcion,
-                                      p.Telefono1,
-                                      p.Telefono2,
-                                      p.Telefono3,
-                                      p.Telefono4,
-                                      p.PerteneceTelefono1,
-                                      p.PerteneceTelefono2,
-                                      p.PerteneceTelefono3,
-                                      p.PerteneceTelefono4,
-                                      p.ConoceTxtelefono1,
-                                      p.ConoceTxtelefono2,
-                                      p.ConoceTxtelefono3,
-                                      p.ConoceTxtelefono4,
-                                      p.EntregoDpi
-                                  }).FirstOrDefaultAsync();
+            try
+            {
+                // Cadena hacia BDTrabajoSocial (donde está el SP)
+                using var cn = new SqlConnection(_config.GetConnectionString("TrabajoSocial"));
+                await cn.OpenAsync();
 
-            if (paciente == null)
+                using var cmd = new SqlCommand("dbo.sp_TS_ObtenerDatosPaciente_Modal", cn)
+                {
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = 30 // segundos
+                };
+                cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = idPaciente;
+
+                using var rd = await cmd.ExecuteReaderAsync();
+
+                if (!rd.HasRows)
+                    return NotFound("Paciente no encontrado");
+
+                if (await rd.ReadAsync())
+                {
+                    // Indices (mejor perf + control de nulls)
+                    int iIdPaciente = rd.GetOrdinal("IdPaciente");
+                    int iNHC = rd.GetOrdinal("NHC");
+                    int iDireccion = rd.GetOrdinal("Direccion");
+                    int iObs = rd.GetOrdinal("Observaciones");
+                    int iIdPais = rd.GetOrdinal("IdPais");
+                    int iIdDepto = rd.GetOrdinal("IdDepartamento");
+                    int iIdMuni = rd.GetOrdinal("IdMunicipio");
+                    int iIdZona = rd.GetOrdinal("IdZona");
+                    int iPaisDesc = rd.GetOrdinal("PaisDescripcion");
+                    int iDeptoDesc = rd.GetOrdinal("DepartamentoDescripcion");
+                    int iMuniDesc = rd.GetOrdinal("MunicipioDescripcion");
+                    int iZonaDesc = rd.GetOrdinal("ZonaDescripcion");
+                    int iTel1 = rd.GetOrdinal("Telefono1");
+                    int iTel2 = rd.GetOrdinal("Telefono2");
+                    int iTel3 = rd.GetOrdinal("Telefono3");
+                    int iTel4 = rd.GetOrdinal("Telefono4");
+                    int iPer1 = rd.GetOrdinal("PerteneceTelefono1");
+                    int iPer2 = rd.GetOrdinal("PerteneceTelefono2");
+                    int iPer3 = rd.GetOrdinal("PerteneceTelefono3");
+                    int iPer4 = rd.GetOrdinal("PerteneceTelefono4");
+                    int iCon1 = rd.GetOrdinal("ConoceTXTelefono1");
+                    int iCon2 = rd.GetOrdinal("ConoceTXTelefono2");
+                    int iCon3 = rd.GetOrdinal("ConoceTXTelefono3");
+                    int iCon4 = rd.GetOrdinal("ConoceTXTelefono4");
+                    int iEntregoDpi = rd.GetOrdinal("EntregoDPI");
+
+                    var dto = new
+                    {
+                        IdPaciente = rd.GetInt32(iIdPaciente),
+                        Nhc = rd.IsDBNull(iNHC) ? null : rd.GetString(iNHC),
+                        Direccion = rd.IsDBNull(iDireccion) ? null : rd.GetString(iDireccion),
+                        Observaciones = rd.IsDBNull(iObs) ? null : rd.GetString(iObs),
+                        IdPais = rd.IsDBNull(iIdPais) ? (int?)null : rd.GetInt32(iIdPais),
+                        IdDepartamento = rd.IsDBNull(iIdDepto) ? (int?)null : rd.GetInt32(iIdDepto),
+                        IdMunicipio = rd.IsDBNull(iIdMuni) ? (int?)null : rd.GetInt32(iIdMuni),
+                        IdZona = rd.IsDBNull(iIdZona) ? (int?)null : rd.GetInt32(iIdZona),
+                        PaisDescripcion = rd.IsDBNull(iPaisDesc) ? null : rd.GetString(iPaisDesc),
+                        DepartamentoDescripcion = rd.IsDBNull(iDeptoDesc) ? null : rd.GetString(iDeptoDesc),
+                        MunicipioDescripcion = rd.IsDBNull(iMuniDesc) ? null : rd.GetString(iMuniDesc),
+                        ZonaDescripcion = rd.IsDBNull(iZonaDesc) ? null : rd.GetString(iZonaDesc),
+                        Telefono1 = rd.IsDBNull(iTel1) ? null : rd.GetString(iTel1),
+                        Telefono2 = rd.IsDBNull(iTel2) ? null : rd.GetString(iTel2),
+                        Telefono3 = rd.IsDBNull(iTel3) ? null : rd.GetString(iTel3),
+                        Telefono4 = rd.IsDBNull(iTel4) ? null : rd.GetString(iTel4),
+                        PerteneceTelefono1 = rd.IsDBNull(iPer1) ? null : rd.GetString(iPer1),
+                        PerteneceTelefono2 = rd.IsDBNull(iPer2) ? null : rd.GetString(iPer2),
+                        PerteneceTelefono3 = rd.IsDBNull(iPer3) ? null : rd.GetString(iPer3),
+                        PerteneceTelefono4 = rd.IsDBNull(iPer4) ? null : rd.GetString(iPer4),
+                        ConoceTxTelefono1 = rd.IsDBNull(iCon1) ? null : rd.GetString(iCon1),
+                        ConoceTxTelefono2 = rd.IsDBNull(iCon2) ? null : rd.GetString(iCon2),
+                        ConoceTxTelefono3 = rd.IsDBNull(iCon3) ? null : rd.GetString(iCon3),
+                        ConoceTxTelefono4 = rd.IsDBNull(iCon4) ? null : rd.GetString(iCon4),
+                        EntregoDpi = rd.IsDBNull(iEntregoDpi) ? null : rd.GetString(iEntregoDpi)
+                    };
+
+                    return Ok(dto);
+                }
+
                 return NotFound("Paciente no encontrado");
+            }
+            catch (SqlException ex) // Microsoft.Data.SqlClient.SqlException
+            {
+                // Detalle útil para diagnóstico (evalúa ocultar en producción)
+                var detalle = new
+                {
+                    ex.Number,
+                    ex.State,
+                    ex.Class,
+                    ex.Server,
+                    ex.Procedure,
+                    ex.LineNumber,
+                    Mensaje = ex.Message,
+                    Inner = ex.InnerException?.Message
+                };
 
-            return Ok(paciente);
+                // Si quieres ver todos los errores del lote:
+                // var errores = ex.Errors.Cast<SqlError>().Select(e => new { e.Number, e.Message, e.LineNumber, e.Procedure });
+
+                return StatusCode(500, new
+                {
+                    Error = "Error SQL al obtener datos del paciente.",
+                    Detalle = detalle
+                    // , Errores = errores
+                });
+            }
+            catch (TimeoutException ex)
+            {
+                return StatusCode(504, new { Error = "Timeout ejecutando el procedimiento almacenado.", Mensaje = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { Error = "Operación inválida al acceder a datos.", Mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Error = "Error inesperado.", Mensaje = ex.Message });
+            }
         }
 
         [HttpGet("GetPaises")]
@@ -610,50 +685,167 @@ namespace ManguaCitas.Controllers
             if (model == null || model.IdPaciente <= 0)
                 return BadRequest("Datos inválidos");
 
-            var idUsuario = User.Claims.FirstOrDefault(c => c.Type == "IdUsuario")?.Value;
-            if (!int.TryParse(idUsuario, out var usuario))
+            var idUsuarioClaim = User.Claims.FirstOrDefault(c => c.Type == "IdUsuario")?.Value;
+            if (!int.TryParse(idUsuarioClaim, out var usuario))
                 return BadRequest("No se pudo obtener el ID de usuario.");
 
-            var resultadoParam = new SqlParameter("@resultado", SqlDbType.VarChar, 200)
+            try
             {
-                Direction = ParameterDirection.Output
-            };
+                await using var cn = (SqlConnection)_context.Database.GetDbConnection();
+                if (cn.State != ConnectionState.Open)
+                    await cn.OpenAsync();
 
-            await _context.Database.ExecuteSqlRawAsync(
-                "EXEC SP_GuardaDireccion @IdPaciente, @Nhc, @IdPais, @IdDepartamento, @IdMunicipio, @IdZona, @Direccion, " +
-                "@Tel1, @Tel2, @Tel3, @Tel4, @PerTel1, @PerTel2, @PerTel3, @PerTel4, " +
-                "@ConTX1, @ConTX2, @ConTX3, @ConTX4, @TelMg1, @TelMg2, @Usuario, @GuardarDTT, @Entregodpi, @Obs, @resultado OUTPUT",
-                new SqlParameter("@IdPaciente", model.IdPaciente),
-                new SqlParameter("@Nhc", model.NHC ?? (object)DBNull.Value),
-                new SqlParameter("@IdPais", model.IdPais ?? (object)DBNull.Value),
-                new SqlParameter("@IdDepartamento", model.IdDepartamento ?? (object)DBNull.Value),
-                new SqlParameter("@IdMunicipio", model.IdMunicipio ?? (object)DBNull.Value),
-                new SqlParameter("@IdZona", model.IdZona ?? (object)DBNull.Value),
-                new SqlParameter("@Direccion", model.Direccion ?? ""),
-                new SqlParameter("@Tel1", model.Telefono1 ?? ""),
-                new SqlParameter("@Tel2", model.Telefono2 ?? ""),
-                new SqlParameter("@Tel3", model.Telefono3 ?? ""),
-                new SqlParameter("@Tel4", model.Telefono4 ?? ""),
-                new SqlParameter("@PerTel1", model.PerteneceTelefono1 ?? ""),
-                new SqlParameter("@PerTel2", model.PerteneceTelefono2 ?? ""),
-                new SqlParameter("@PerTel3", model.PerteneceTelefono3 ?? ""),
-                new SqlParameter("@PerTel4", model.PerteneceTelefono4 ?? ""),
-                new SqlParameter("@ConTX1", model.ConoceTXTelefono1 ?? ""),
-                new SqlParameter("@ConTX2", model.ConoceTXTelefono2 ?? ""),
-                new SqlParameter("@ConTX3", model.ConoceTXTelefono3 ?? ""),
-                new SqlParameter("@ConTX4", model.ConoceTXTelefono4 ?? ""),
-                new SqlParameter("@TelMg1", FormatearTelMg(model.Telefono1, model.PerteneceTelefono1, model.ConoceTXTelefono1)),
-                new SqlParameter("@TelMg2", FormatearTelMg(model.Telefono2, model.PerteneceTelefono2, model.ConoceTXTelefono2)),
-                new SqlParameter("@Usuario", usuario),
-                new SqlParameter("@GuardarDTT", "TOD"),
-                new SqlParameter("@Entregodpi", model.EntregoDPI),
-                new SqlParameter("@Obs", model.Observaciones ?? ""),
-                resultadoParam
-            );
+                await using var cmd = new SqlCommand("SP_GuardaDireccion", cn)
+                {
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = 60
+                };
 
-            string resultado = (string)resultadoParam.Value;
-            return Ok(new { mensaje = resultado });
+                // ===== 1) VARIABLES (colócalas ANTES de agregar los parámetros @TelMg1/@TelMg2) =====
+                // Normalizamos entradas para evitar nulls y espacios
+                string tel1 = (model.Telefono1 ?? string.Empty).Trim();
+                string tel2 = (model.Telefono2 ?? string.Empty).Trim();
 
+                string per1 = (model.PerteneceTelefono1 ?? string.Empty).Trim().ToUpperInvariant();
+                string per2 = (model.PerteneceTelefono2 ?? string.Empty).Trim().ToUpperInvariant();
+
+                string ctx1 = (model.ConoceTXTelefono1 ?? string.Empty).Trim();
+                string ctx2 = (model.ConoceTXTelefono2 ?? string.Empty).Trim();
+
+                string telMangua1 = string.Empty;
+                string telMangua2 = string.Empty;
+
+                // TelMangua1 (traducción directa de tu VB)
+                switch (per1)
+                {
+                    case "PER":
+                        telMangua1 = $"{tel1} Personal, ";
+                        break;
+                    case "FAM":
+                        telMangua1 = $"{tel1} familiar, {ctx1} Conoce dx";
+                        break;
+                    case "AMI":
+                        telMangua1 = $"{tel1} amigo, {ctx1} Conoce dx";
+                        break;
+                    case "VEC":
+                        telMangua1 = $"{tel1} vecino, {ctx1} Conoce dx";
+                        break;
+                    case "CON":
+                        telMangua1 = $"{tel1} conocido, {ctx1} Conoce dx";
+                        break;
+                    default:
+                        // si no hay código conocido, solo deja el número tal cual
+                        telMangua1 = tel1;
+                        break;
+                }
+
+                // TelMangua2 (con la condición de vacío igual que en tu VB)
+                if (string.IsNullOrEmpty(tel2))
+                {
+                    telMangua2 = string.Empty;
+                    ctx2 = string.Empty; // equivalente a tu VB: param.ConTx2 = ""
+                }
+                else
+                {
+                    switch (per2)
+                    {
+                        case "PER":
+                            telMangua2 = $"{tel2} Personal, ";
+                            break;
+                        case "FAM":
+                            telMangua2 = $"{tel2} familiar, {ctx2} Conoce dx";
+                            break;
+                        case "AMI":
+                            telMangua2 = $"{tel2} amigo, {ctx2} Conoce dx";
+                            break;
+                        case "VEC":
+                            telMangua2 = $"{tel2} vecino, {ctx2} Conoce dx";
+                            break;
+                        case "CON":
+                            telMangua2 = $"{tel2} conocido, {ctx2} Conoce dx";
+                            break;
+                        default:
+                            telMangua2 = tel2;
+                            break;
+                    }
+                }
+
+                // ===== 2) PARÁMETROS (mismos nombres que ya usabas) =====
+                static object DBN<T>(T? v) => v is null ? DBNull.Value : (object)v;
+
+                cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = model.IdPaciente;
+
+                cmd.Parameters.Add("@Nhc", SqlDbType.NVarChar, 50).Value = DBN(model.NHC);
+
+                cmd.Parameters.Add("@IdPais", SqlDbType.Int).Value = DBN(model.IdPais);
+                cmd.Parameters.Add("@IdDepartamento", SqlDbType.Int).Value = DBN(model.IdDepartamento);
+                cmd.Parameters.Add("@IdMunicipio", SqlDbType.Int).Value = DBN(model.IdMunicipio);
+                cmd.Parameters.Add("@IdZona", SqlDbType.Int).Value = DBN(model.IdZona);
+
+                cmd.Parameters.Add("@Direccion", SqlDbType.NVarChar, 300).Value = model.Direccion ?? string.Empty;
+
+                cmd.Parameters.Add("@Tel1", SqlDbType.NVarChar, 30).Value = tel1;
+                cmd.Parameters.Add("@Tel2", SqlDbType.NVarChar, 30).Value = tel2;
+                cmd.Parameters.Add("@Tel3", SqlDbType.NVarChar, 30).Value = model.Telefono3 ?? string.Empty;
+                cmd.Parameters.Add("@Tel4", SqlDbType.NVarChar, 30).Value = model.Telefono4 ?? string.Empty;
+
+                cmd.Parameters.Add("@PerTel1", SqlDbType.NVarChar, 30).Value = model.PerteneceTelefono1 ?? string.Empty;
+                cmd.Parameters.Add("@PerTel2", SqlDbType.NVarChar, 30).Value = model.PerteneceTelefono2 ?? string.Empty;
+                cmd.Parameters.Add("@PerTel3", SqlDbType.NVarChar, 30).Value = model.PerteneceTelefono3 ?? string.Empty;
+                cmd.Parameters.Add("@PerTel4", SqlDbType.NVarChar, 30).Value = model.PerteneceTelefono4 ?? string.Empty;
+
+                // Si tus ConTX* son BIT en el SP, cambia a SqlDbType.Bit y pasa true/false
+                cmd.Parameters.Add("@ConTX1", SqlDbType.NVarChar, 2).Value = ctx1;
+                cmd.Parameters.Add("@ConTX2", SqlDbType.NVarChar, 2).Value = ctx2;
+                cmd.Parameters.Add("@ConTX3", SqlDbType.NVarChar, 2).Value = (model.ConoceTXTelefono3 ?? string.Empty).Trim();
+                cmd.Parameters.Add("@ConTX4", SqlDbType.NVarChar, 2).Value = (model.ConoceTXTelefono4 ?? string.Empty).Trim();
+
+                // >>>>>> AQUI reemplazamos el FormatearTelMg por tus TelManguaX <<<<<<<
+                cmd.Parameters.Add("@TelMg1", SqlDbType.NVarChar, 200).Value = telMangua1; // tamaño ampliado por si acaso
+                cmd.Parameters.Add("@TelMg2", SqlDbType.NVarChar, 200).Value = telMangua2;
+
+                cmd.Parameters.Add("@Usuario", SqlDbType.Int).Value = usuario; // si tu SP espera NVARCHAR, cámbialo a NVarChar(50)
+                cmd.Parameters.Add("@GuardarDTT", SqlDbType.NVarChar, 10).Value = "TOD";
+
+                cmd.Parameters.Add("@Entregodpi", SqlDbType.NVarChar, 1).Value = model.EntregoDPI;
+
+                cmd.Parameters.Add("@Obs", SqlDbType.NVarChar, 500).Value = model.Observaciones ?? string.Empty;
+
+                var pResultado = cmd.Parameters.Add("@resultado", SqlDbType.VarChar, 200);
+                pResultado.Direction = ParameterDirection.Output;
+
+                var pReturn = cmd.Parameters.Add("@RETURN_VALUE", SqlDbType.Int);
+                pReturn.Direction = ParameterDirection.ReturnValue;
+
+                // Punto de debug: inspecciona parámetros si lo necesitas
+                // foreach (SqlParameter p in cmd.Parameters)
+                //     System.Diagnostics.Debug.WriteLine($"{p.ParameterName}={p.Value}");
+
+                var rows = await cmd.ExecuteNonQueryAsync();
+
+                var resultado = pResultado.Value?.ToString() ?? "";
+                var returnCode = (int)(pReturn.Value ?? 0);
+
+                return Ok(new { mensaje = resultado, filasAfectadas = rows, codigo = returnCode });
+            }
+            catch (SqlException ex)
+            {
+                return StatusCode(500, new
+                {
+                    Error = "Error SQL al guardar dirección.",
+                    ex.Number,
+                    ex.State,
+                    ex.Class,
+                    ex.Server,
+                    ex.Procedure,
+                    ex.LineNumber,
+                    Mensaje = ex.Message
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Error = "Error inesperado al guardar dirección.", Mensaje = ex.Message });
+            }
         }
 
         string FormatearTelMg(string? telefono, string? Pertenece, string? conoceTX)

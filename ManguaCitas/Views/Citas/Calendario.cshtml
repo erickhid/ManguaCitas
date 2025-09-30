@@ -662,6 +662,22 @@
             }
             calendar.refetchEvents();
         });
+
+        async function fetchAuth(url, opts) {
+            const res = await fetch(url, { credentials: 'same-origin', ...opts });
+            // si el servidor devolvió 401/403, redirige a login
+            if (res.status === 401 || res.status === 403) {
+                window.location.href = '/Cuenta/Login';
+                return;
+            }
+            // a veces backends antiguos devuelven 200 con la página de login (por proxies)
+            const ct = res.headers.get('content-type') || '';
+            if (ct.includes('text/html') && res.url.includes('/Cuenta/Login')) {
+                window.location.href = res.url;
+                return;
+            }
+            return res;
+        }
     </script>
 }
 

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System;
+using ManguaCitas.Services.Seguridad;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,7 @@ builder.Services.AddMemoryCache();
 
 // Servicio del menú (DI)
 builder.Services.AddScoped<IMenuService, MenuService>();
+builder.Services.AddScoped<ISeguridadService, SeguridadService>();
 
 builder.Services.AddControllersWithViews();
 
@@ -37,6 +39,11 @@ builder.Services.AddDbContext<ManguaSQLContext>(options =>
 
 builder.Services.AddScoped<CitasService>();
 
+bool IsAjaxOrApi(HttpRequest req) =>
+    req.Path.StartsWithSegments("/api") ||
+    (req.Headers.TryGetValue("X-Requested-With", out var xreq) && xreq == "XMLHttpRequest") ||
+    (req.Headers.TryGetValue("Accept", out var acc) && acc.Any(a => a.Contains("application/json")));
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -45,6 +52,39 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/Cuenta/Login";
         options.ExpireTimeSpan = TimeSpan.FromMinutes(20);
         options.Cookie.IsEssential = true; // Make the cookie essential for the app to function
+        options.SlidingExpiration = true;                // renueva con actividad
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        // Opcional: validación/revalidación de sesión:
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = context =>
+            {
+                // Aquí podrías comprobar un "permVersion" en DB vs claim y forzar SignOut
+                // if (desincronizado) await context.HttpContext.SignOutAsync();
+                return Task.CompletedTask;
+            },
+            OnRedirectToLogin = ctx =>
+            {
+                if (IsAjaxOrApi(ctx.Request))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                }
+                ctx.Response.Redirect(ctx.RedirectUri);
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = ctx =>
+            {
+                if (IsAjaxOrApi(ctx.Request))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+                ctx.Response.Redirect(ctx.RedirectUri);
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -56,6 +96,14 @@ builder.Services.AddControllersWithViews(options =>
         .Build();
     options.Filters.Add(new AuthorizeFilter(policy));
 });
+
+builder.Services.AddSession(o =>
+{
+    o.IdleTimeout = TimeSpan.FromMinutes(30);
+    o.Cookie.IsEssential = true;
+    o.Cookie.HttpOnly = true;
+});
+
 
 
 
@@ -71,6 +119,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UsePathBase("/ManguaCitas");
 
+app.UseSession();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();

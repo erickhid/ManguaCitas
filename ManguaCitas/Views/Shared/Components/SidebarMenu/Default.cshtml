@@ -1,12 +1,67 @@
-﻿@using ManguaCitas.Models.TrabajoSocial
-@model List<MenuItem>
+﻿@model List<ManguaCitas.Services.Seguridad.MenuItemDto>
 
+@functions {
+    // Normaliza URLs del menú para que respeten el PathBase (p.ej. /ManguaCitas)
+    string Href(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return "#";
 
-<nav class="mt-2">
-    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-        @foreach (var root in Model.OrderBy(x => x.Orden))
+        // Si es absoluta (http/https), la dejamos igual
+        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return url;
+
+        // Asegura slash inicial y resuélvela con "~" => aplica PathBase automáticamente
+        var u = url.StartsWith("/") ? url : "/" + url;
+        return Url.Content("~" + u);
+    }
+}
+
+@{
+    var padres = Model.FindAll(x => x.IdPadre == null);
+    padres.Sort((a, b) => a.Orden.CompareTo(b.Orden));
+    System.Func<int, System.Collections.Generic.List<ManguaCitas.Services.Seguridad.MenuItemDto>>
+        hijos = pid =>
         {
-            @await Html.PartialAsync("Components/SidebarMenu/_Node", root)
+            var hs = Model.FindAll(x => x.IdPadre == pid);
+            hs.Sort((a, b) => a.Orden.CompareTo(b.Orden));
+            return hs;
+        };
+}
+
+<ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+    @foreach (var p in padres)
+    {
+        var hs = hijos(p.IdMenu);
+        if (hs.Count > 0)
+        {
+            <li class="nav-item has-treeview">
+                <a href="#" class="nav-link">
+                    <i class="nav-icon @(p.Icono ?? "fas fa-folder")"></i>
+                    <p>@p.Titulo<i class="right fas fa-angle-left"></i></p>
+                </a>
+                <ul class="nav nav-treeview">
+                    @foreach (var h in hs)
+                    {
+                        <li class="nav-item">
+                            <a href="@Href(h.Url)" class="nav-link">
+                                <i class="@(h.Icono ?? "fas fa-anchor") nav-icon"></i>
+                                <p>@h.Titulo</p>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </li>
         }
-    </ul>
-</nav>
+        else
+        {
+            <li class="nav-item">
+                <a href="@Href(p.Url)" class="nav-link">
+                    <i class="nav-icon @(p.Icono ?? "fas fa-link")"></i>
+                    <p>@p.Titulo</p>
+                </a>
+            </li>
+        }
+    }
+</ul>

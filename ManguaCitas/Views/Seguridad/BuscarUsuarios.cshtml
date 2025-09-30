@@ -1,0 +1,84 @@
+﻿@model List<ManguaCitas.Controllers.SeguridadController.UsuarioRowDto>
+@{
+    ViewData["Title"] = "Buscar usuarios";
+    var q = (string)(ViewBag.Term ?? "");
+    bool? soloActivos = (bool?)ViewBag.SoloActivos;
+}
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title"><i class="fas fa-users"></i> Buscar usuarios</h3>
+    </div>
+    <div class="card-body">
+        <form method="get" asp-action="BuscarUsuarios" asp-controller="Seguridad" class="row g-2 mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Usuario</label>
+                <input type="text" name="q" value="@q" class="form-control" placeholder="Escribe parte del usuario..." />
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkActivos" name="soloActivos" value="true" @(soloActivos == true ? "checked" : "") />
+                    <label class="form-check-label" for="chkActivos">Solo activos</label>
+                </div>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100" style="background-color:#606eb2;border-color:#606eb2;">
+                    <i class="fas fa-search"></i> Buscar
+                </button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th style="width:80px;">ID</th>
+                        <th>Usuario</th>
+                        <th>Nombre Completo</th>
+                        <th>Perfil</th>
+                        <th>Activo</th>
+                        <th style="width: 190px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Count > 0)
+                    {
+                        foreach (var u in Model)
+                        {
+                            <tr>
+                                <td>@u.IdUsuario</td>
+                                <td>@u.Usuario</td>
+                                <td>@u.NombreCompleto</td>
+                                <td>@u.Perfil</td>                                
+                                <td>
+                                    @if (u.EsActivo == "A")
+                                    {
+                                        <span class="badge bg-success">Sí</span>
+                                    }
+                                    else
+                                    {
+
+                                        <span class="badge bg-secondary">No</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a class="btn btn-outline-primary btn-sm"
+                                           href="@Url.Action("OverridesMenu", "Seguridad", new { idUsuario = u.IdUsuario })">
+                                            <i class="fas fa-user-shield"></i> Overrides Menú
+                                        </a>
+                                        <!-- Aquí luego puedes agregar más: Overrides Acciones, etc. -->
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="7" class="text-center text-muted">Sin resultados</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

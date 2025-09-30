@@ -356,7 +356,7 @@
         async function solicitarMotivoCambioLista(apiBase) {
             try {
                 // 1) Traer los motivos (SP via endpoint)
-                const resp = await fetch(`${apiBase}/MotivosCambio`, { method: 'GET' });
+                const resp = await fetchAuth(`${apiBase}/MotivosCambio`, { method: 'GET' });
                 if (!resp.ok) {
                     // const error = await resp.text();
                     // throw new Error(error || 'No se pudieron cargar los motivos de cambio.');
@@ -551,7 +551,7 @@
             }
 
             try {
-                const resp = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
+                const resp = await fetchAuth(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
                 if (!resp.ok) throw new Error(await resp.text());
                 const data = await resp.json();
 
@@ -634,7 +634,7 @@
             if (contMedicoDia) contMedicoDia.style.display = "none";
 
             // 1. Paso 1: solo cargar datos personales y cohortes
-            const response = await fetch(`${apiBase}/ObtenerPacienteYMedico?nhc=${nhc}`);
+            const response = await fetchAuth(`${apiBase}/ObtenerPacienteYMedico?nhc=${nhc}`);
             const data = await response.json();
 
             if (!response.ok || !data.paciente) {
@@ -762,7 +762,7 @@
             console.log("Datos cohorte: ", idCohorte)
 
             try {
-                const response = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idCohorte}`);
+                const response = await fetchAuth(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idCohorte}`);
                 if (!response.ok) throw new Error("No se pudieron obtener los datos del paciente.");
 
                 const data = await response.json();
@@ -881,7 +881,7 @@
             const fechasHabiles = await obtenerDiasHabilesDesde(fecha, 5, 5);
             //console.log("fechas habiles en cargar horarios desde: ", fechasHabiles)
             try {
-                const response = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
+                const response = await fetchAuth(`${apiBase}/HorariosDisponiblesPorFechas`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1086,7 +1086,7 @@
                     }
 
                     try {
-                        const response = await fetch(`${apiBase}/GuardarCita`, {
+                        const response = await fetchAuth(`${apiBase}/GuardarCita`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(body)
@@ -1232,7 +1232,7 @@
             // }
             // debugger
 
-            const response = await fetch(`${apiBase}/obtenerDiasHabilesDesde`, {
+            const response = await fetchAuth(`${apiBase}/obtenerDiasHabilesDesde`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -1311,7 +1311,7 @@
 
           // 3️⃣ Fetch + render
           try {
-            const response = await fetch(`${apiBase}/HorariosDisponiblesTodosMedicos`, {
+            const response = await fetchAuth(`${apiBase}/HorariosDisponiblesTodosMedicos`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(requestBody)
@@ -1521,7 +1521,7 @@
                     };
 
                     try {
-                        const response = await fetch(`${apiBase}/GuardarCita`, {
+                        const response = await fetchAuth(`${apiBase}/GuardarCita`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(body)
@@ -1585,10 +1585,34 @@
             }
         }
 
+        function siNoToBool(v) {
+            if (v === true)  return true;
+            if (v === false) return false;
+            if (v == null)   return false;
+
+            // number -> 1 = true
+            if (typeof v === 'number') return v === 1;
+
+            // string -> SI/TRUE/1 (ignora tildes y espacios)
+            if (typeof v === 'string') {
+                const s = v.trim().toUpperCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+                return s === 'SI' || s === 'TRUE' || s === '1';
+            }
+            return false;
+        }
+
+        // Intenta varias variantes de nombre (por si cambia el casing al serializar)
+        function pickProp(obj, names) {
+            for (const n of names) {
+                if (n in obj) return obj[n];
+            }
+            return undefined;
+        }
+
         // Función global para cargar los datos del paciente TS
         async function cargarDatosPacienteEdicion(idPaciente) {
             try {
-                const response = await fetch(`${apiBase}/ObtenerDatosPacienteTS/${idPaciente}`);
+                const response = await fetchAuth(`${apiBase}/ObtenerDatosPacienteTS/${idPaciente}`);
                             
 
                 if (!response.ok) {
@@ -1623,10 +1647,19 @@
                 await cargarOpcionesPertenece("PerteneceTelefono3", data.perteneceTelefono3);
                 await cargarOpcionesPertenece("PerteneceTelefono4", data.perteneceTelefono4);
 
-                document.getElementById("ConoceTXTelefono1").checked = (data.conoceTxtelefono1?.trim().toUpperCase() === "SI");
-                document.getElementById("ConoceTXTelefono2").checked = (data.conoceTxtelefono2?.trim().toUpperCase() === "SI");
-                document.getElementById("ConoceTXTelefono3").checked = (data.conoceTxtelefono3?.trim().toUpperCase() === "SI");
-                document.getElementById("ConoceTXTelefono4").checked = (data.conoceTxtelefono4?.trim().toUpperCase() === "SI");
+                console.log("ConoceDx: ", (data.ConoceTxTelefono1?.trim().toUpperCase() === "SI"), data.ConoceTxTelefono1?.trim().toUpperCase())
+                console.log("ConoceDx: ", (data.ConoceTxTelefono2?.trim().toUpperCase() === "SI"), data.ConoceTxTelefono2?.trim().toUpperCase())
+                console.log("ConoceDx: ", (data.ConoceTxTelefono3?.trim().toUpperCase() === "SI"), data.ConoceTxTelefono3?.trim().toUpperCase())
+                console.log("ConoceDx: ", (data.ConoceTxTelefono4?.trim().toUpperCase() === "SI"), data.ConoceTxTelefono4?.trim().toUpperCase())
+
+                const Cdx1 = pickProp(data, ["conoceTxTelefono1","ConoceTxTelefono1","conoceTXTelefono1","ConoceTXTelefono1"]);
+                    document.getElementById("ConoceTXTelefono1").checked = siNoToBool(Cdx1);
+                const Cdx2 = pickProp(data, ["conoceTxTelefono2","ConoceTxTelefono2","conoceTXTelefono2","ConoceTXTelefono2"]);
+                    document.getElementById("ConoceTXTelefono2").checked = siNoToBool(Cdx2);
+                const Cdx3 = pickProp(data, ["conoceTxTelefono3","ConoceTxTelefono3","conoceTXTelefono3","ConoceTXTelefono3"]);
+                    document.getElementById("ConoceTXTelefono3").checked = siNoToBool(Cdx3);
+                const Cdx4 = pickProp(data, ["conoceTxTelefono4","ConoceTxTelefono4","conoceTXTelefono4","ConoceTXTelefono4"]);
+                    document.getElementById("ConoceTXTelefono4").checked = siNoToBool(Cdx4);
 
             } catch (error) {
                 console.error("Error al cargar los datos del paciente:", error);
@@ -1710,7 +1743,7 @@
         async function cargarPaises(idSeleccionado = null) {
             try {
 
-                const response = await fetch(`${apiBase}/GetPaises`);               
+                const response = await fetchAuth(`${apiBase}/GetPaises`);
 
                 if (!response.ok) {
                     const errorText = await response.text(); // ✅ Solo si vas a usar text()
@@ -1736,7 +1769,7 @@
         async function cargarDepartamentos(idPais, idSeleccionado = null) {
             try {
 
-                const response = await fetch(`${apiBase}/GetDepartamentos/${idPais}`);
+                const response = await fetchAuth(`${apiBase}/GetDepartamentos/${idPais}`);
                 
                 if (!response.ok) {
                     const errorText = await response.text(); // ✅ Solo si vas a usar text()
@@ -1769,7 +1802,7 @@
                     return;
                 }
 
-                const response = await fetch(`${apiBase}/GetMunicipios/${idPais}/${idDepartamentoParam}`);
+                const response = await fetchAuth(`${apiBase}/GetMunicipios/${idPais}/${idDepartamentoParam}`);
                 if (!response.ok) {
                     const errorText = await response.text();
                     throw new Error(`Error ${response.status}: ${errorText}`);
@@ -1803,7 +1836,7 @@
                     return;
                 }
 
-                const response = await fetch(`${apiBase}/GetZonas/${idPais}/${idDepartamento}/${idMunicipio}`);
+                const response = await fetchAuth(`${apiBase}/GetZonas/${idPais}/${idDepartamento}/${idMunicipio}`);
 
                 if (!response.ok) {
                     const errorText = await response.text(); // ✅ Solo si vas a usar text()
@@ -1828,7 +1861,7 @@
 
         async function cargarOpcionesPertenece(idSelect, idSeleccionado = null) {
             try {
-                const response = await fetch(`${apiBase}/GetPacPerteneceTelefono`);
+                const response = await fetchAuth(`${apiBase}/GetPacPerteneceTelefono`);
 
                 if (!response.ok) {
                     const errorText = await response.text();
@@ -1982,7 +2015,7 @@
             try {
                 //console.log("Datos enviados:", paciente);
 
-                const response = await fetch(`${apiBase}/GuardarDatosPacienteTS`, {
+                const response = await fetchAuth(`${apiBase}/GuardarDatosPacienteTS`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(paciente)
@@ -2016,7 +2049,7 @@
 
             if (!nhcNuevo) return;
 
-            const resp = await fetch(`${apiBase}/ObtenerPacienteYMedico?nhc=${encodeURIComponent(nhcNuevo)}`);
+            const resp = await fetchAuth(`${apiBase}/ObtenerPacienteYMedico?nhc=${encodeURIComponent(nhcNuevo)}`);
             if (!resp.ok) throw new Error(await resp.text());
             const data = await resp.json();
 
@@ -2053,7 +2086,7 @@
             console.log("data recibida InfoCita: ", data)
             // 1️ Si no recibimos data desde onchange, hacemos fetch normal
             if (!data) {
-                const response = await fetch(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
+                const response = await fetchAuth(`${apiBase}/CargarDatosPorCohorte?idPaciente=${idPaciente}&idEspecialidad=${idEspecialidad}`);
                 if (!response.ok) throw new Error("No se pudo obtener la información de la cita.");
                 data = await response.json();
             }
@@ -2158,7 +2191,7 @@
                 const fechas = await obtenerDiasHabilesDesde(opciones.fechaBase, 5, 5);
                 const idMedico = document.getElementById("medicoSelect").value;
 
-                const horariosResponse = await fetch(`${apiBase}/HorariosDisponiblesPorFechas`, {
+                const horariosResponse = await fetchAuth(`${apiBase}/HorariosDisponiblesPorFechas`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -2326,7 +2359,7 @@
             contenedor.innerHTML = "<p>Cargando horarios...</p>";
 
             try {
-                const response = await fetch(`${apiBase}/HorariosPorMedicoDia?idEspecialidad=${idEspecialidad}&fecha=${fecha}`);
+                const response = await fetchAuth(`${apiBase}/HorariosPorMedicoDia?idEspecialidad=${idEspecialidad}&fecha=${fecha}`);
                 if (!response.ok) throw new Error("Error al obtener los horarios");
                 const data = await response.json();
 
@@ -2492,7 +2525,7 @@
                         };
 
                         try {
-                            const response = await fetch(`${apiBase}/GuardarCita`, {
+                            const response = await fetchAuth(`${apiBase}/GuardarCita`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify(body)
@@ -2557,7 +2590,7 @@
         }
 
         async function obtenerCargasPorMedico(fecha, idEspecialidad) {
-          const resp = await fetch(`${apiBase}/CitasPorMedico`, {
+          const resp = await fetchAuth(`${apiBase}/CitasPorMedico`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fecha, idEspecialidad: isNaN(idEspecialidad) ? null : idEspecialidad })
@@ -2799,7 +2832,7 @@
           const cancelarUrl = `${apiBase}/CancelarCita`
 
           try {
-            const resp = await fetch(cancelarUrl, {
+            const resp = await fetchAuth(cancelarUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
               body: new URLSearchParams({
@@ -2922,6 +2955,22 @@
 
             // Siempre refresca el contador/estado una vez exista
             updateCitaPagerUI();
+        }
+
+        async function fetchAuth(url, opts) {
+            const res = await fetch(url, { credentials: 'same-origin', ...opts });
+            // si el servidor devolvió 401/403, redirige a login
+            if (res.status === 401 || res.status === 403) {
+                window.location.href = '/Cuenta/Login';
+                return;
+            }
+            // a veces backends antiguos devuelven 200 con la página de login (por proxies)
+            const ct = res.headers.get('content-type') || '';
+            if (ct.includes('text/html') && res.url.includes('/Cuenta/Login')) {
+                window.location.href = res.url;
+                return;
+            }
+            return res;
         }
 
     </script>
