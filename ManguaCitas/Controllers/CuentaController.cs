@@ -114,7 +114,8 @@ namespace ManguaCitas.Controllers
                     new Claim("idPerfil", idPerfil.ToString()),                  // <-- IMPORTANTE
                     new Claim("ubicacion", ubicacionParam.Value?.ToString() ?? ""), // <-- IMPORTANTE (minúsculas)
                     new Claim("EsSuperAdmin", esSuperAdminParam.Value?.ToString() ?? "N"),
-                    new Claim("EsMedico", esMedico)
+                    new Claim("EsMedico", esMedico),
+                    new Claim("APP", "14")
                 };
 
                 // === PERMISOS EFECTIVOS (opcional) ===

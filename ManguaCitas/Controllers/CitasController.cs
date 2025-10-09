@@ -34,6 +34,8 @@ namespace ManguaCitas.Controllers
         {
             var eventos = new List<object>();
             var usuario = HttpContext.User.Identity?.Name;
+            var rol = User.IsInRole("Super") ? "Super" :
+              User.IsInRole("Admin") ? "Admin" : "Usuario";
 
             try
             {
@@ -55,6 +57,7 @@ namespace ManguaCitas.Controllers
                             command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value);
                             command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value);
                             command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value);
+                            command.Parameters.AddWithValue("@Rol", !string.IsNullOrEmpty(rol) ? (object)rol : DBNull.Value);
 
                             using (var reader = await command.ExecuteReaderAsync())
                             {
@@ -79,22 +82,26 @@ namespace ManguaCitas.Controllers
                             command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value);
                             command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value);
                             command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value);
+                            command.Parameters.AddWithValue("@Rol", !string.IsNullOrEmpty(rol) ? (object)rol : DBNull.Value);
 
                             using (var reader = await command.ExecuteReaderAsync())
                             {
                                 while (await reader.ReadAsync())
                                 {
-                                    //robusto: Atendida puede venir como bit/bool/int
                                     bool atendida = false;
                                     if (!reader.IsDBNull(reader.GetOrdinal("Atendida")))
                                     {
-                                        var raw = reader["Atendida"];
-                                        if (raw is bool b) atendida = b;
-                                        else
-                                        {
-                                            int n;
-                                            if (int.TryParse(raw.ToString(), out n)) atendida = (n != 0);
-                                        }
+                                        var rawA = reader["Atendida"];
+                                        if (rawA is bool ba) atendida = ba;
+                                        else if (int.TryParse(rawA.ToString(), out var na)) atendida = (na != 0);
+                                    }
+
+                                    bool vitales = false;
+                                    if (!reader.IsDBNull(reader.GetOrdinal("VitalesTomados")))
+                                    {
+                                        var rawV = reader["VitalesTomados"];
+                                        if (rawV is bool bv) vitales = bv;
+                                        else if (int.TryParse(rawV.ToString(), out var nv)) vitales = (nv != 0);
                                     }
 
                                     eventos.Add(new
@@ -109,7 +116,8 @@ namespace ManguaCitas.Controllers
                                             idPaciente = reader["CodigoPaciente"].ToString(),
                                             nombreMedico = reader["NombreMedico"].ToString(),
                                             colorCohorte = reader["ColorCohorte"].ToString(),
-                                            atendida = atendida
+                                            atendida = atendida,
+                                            vitales = vitales
                                         }
                                     });
                                 }
@@ -237,6 +245,8 @@ namespace ManguaCitas.Controllers
         {
             var fechaEvaluada = fecha ?? DateTime.Today;
             var usuario = HttpContext.User.Identity?.Name;
+            var rol = User.IsInRole("Super") ? "Super" :
+              User.IsInRole("Admin") ? "Admin" : "Usuario";
 
             try
             {
@@ -270,6 +280,11 @@ namespace ManguaCitas.Controllers
                         idEspecialidadParam.ParameterName = "@IdEspecialidad";
                         idEspecialidadParam.Value = idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value;
                         command.Parameters.Add(idEspecialidadParam);
+
+                        var rolParam = command.CreateParameter();
+                        rolParam.ParameterName = "@Rol";
+                        rolParam.Value = !string.IsNullOrEmpty(rol) ? (object)rol : DBNull.Value;
+                        command.Parameters.Add(rolParam);
 
                         using (var reader = await command.ExecuteReaderAsync())
                         {

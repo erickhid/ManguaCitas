@@ -35,7 +35,7 @@
         </div>
         <div class="card-body">
             <div class="row mb-2">
-                <div class="col-sm-4" id="idpaciente" style="display: none;"></div>
+                <div class="col-sm-4" id="idpaciente" ></div>
 
                 <div class="col-sm-2 fw-bold">NHC:</div>
                 <div class="col-sm-4" id="nhcPaciente"></div>
@@ -204,7 +204,7 @@
             </div>
             <div class="modal-body bg-white">
                 <form id="formEditarPaciente">
-                    <input type="hidden" id="IdPaciente" name="IdPaciente" />
+                    <input  id="IdPaciente" name="IdPaciente" />
 
                     <!-- Datos generales -->
                     <h6 class="seccion-titulo mt-2"><i class="fas fa-id-card-alt me-1"></i> Datos generales</h6>
@@ -1708,7 +1708,7 @@
               '<span class="spinner-border spinner-border-sm me-1"></span> Cargando…';
 
             // Carga los datos antes de abrir el modal
-            await cargarDatosPacienteEdicion(idpaciente);
+            await cargarDatosPacienteEdicion(idpaciente); 
 
             // Abre/recicla la instancia del modal (evita duplicados de backdrop)
             const modal = bootstrap.Modal.getOrCreateInstance(modalElement, {

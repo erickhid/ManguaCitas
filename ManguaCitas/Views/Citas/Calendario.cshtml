@@ -421,57 +421,50 @@
                 },
                 eventContent: function (arg) {
                     const esMedico = '@ViewBag.EsMedico';
+                    
                     if (arg.view.type === 'timeGridDay' || arg.view.type === 'resourceTimeGridDay') {
-                        const idPaciente = arg.event.extendedProps.idPaciente;
-                        const title = arg.event.title;
-                        const nombreMedico = arg.event.extendedProps.nombreMedico;
-                        const color = obtenerColorHex(arg.event.extendedProps.colorCohorte);
-                        //console.log('EP:', arg.event.extendedProps); // Comprueba que exista "atendida"
-
                         const ep = arg.event.extendedProps || {};
-                        // Normaliza a booleano robusto: true, "true", 1, "1", "S"
-                        const atendida = ep.atendida === true ||
-                                            ep.atendida === 1 ||
-                                            String(ep.atendida).toLowerCase().trim() === 'true' ||
-                                            String(ep.atendida).trim() === '1' ||
-                                            String(ep.atendida).toUpperCase().trim() === 'S';
+                        const idPaciente = ep.idPaciente;
+                        const title = arg.event.title;
+                        const color = obtenerColorHex(ep.colorCohorte);
+                        
+                        // Normalizadores
+                        const normBool = (v) => (v === true || v === 1 || String(v).trim() === '1' ||
+                                                    String(v).toLowerCase().trim() === 'true' ||
+                                                    String(v).toUpperCase().trim() === 'S');
+                        const atendida       = normBool(ep.atendida);
+                        const vitalesTomados = normBool(ep.vitales);   // ⟵ segundo check (azul)
 
+                        console.debug('EP flags:', {
+                            atendida: ep.atendida,
+                            vitalesTomados: ep.vitales,
+                            normAtendida: atendida,
+                            normVitales: vitalesTomados,
+                            title
+                        });
+
+                        // Contenedor principal
                         const container = document.createElement('div');
                         container.style.backgroundColor = color || '#6c757d';
-                        container.style.padding = '2px 4px';
-                        container.style.borderRadius = '4px';
                         container.style.color = 'white';
-                        container.style.overflow = 'hidden';
-                        container.style.textOverflow = 'ellipsis';
-                        container.style.whiteSpace = 'pre-wrap';
-                        container.style.wordBreak = 'break-word';
+                        container.style.borderRadius = '4px';
+                        container.style.width = '100%';
+                        container.style.height = '100%';
+                        container.style.padding = '6px 8px';
                         container.style.display = 'flex';
                         container.style.flexDirection = 'column';
                         container.style.justifyContent = 'center';
-                        container.style.width = '100%';
-                        container.style.position = 'relative'; // ← necesario para la insignia
-                        container.style.height = '100%';   // ← llenar alto disponible
                         container.style.gap = '6px';
-                        container.style.padding = '6px 8px';
-                        //container.style.flex = '1 1 auto'; // ← participar del flex del wrapper
-                        container.style.fontSize = '0.95rem';
+                        container.style.position = 'relative'; // ⟵ necesario para posicionar badges
 
-                        // Estilo extra si ya fue atendida
                         if (atendida) {
                             container.style.opacity = '0.85';
-                            container.style.border = '2px solid #198754'; // verde
+                            container.style.border = '2px solid #198754';
                         }
 
+                        // Línea 1 (título)
                         const linea1 = document.createElement('div');
-                        //linea1.style.fontWeight = 'bold';
                         linea1.style.fontSize = '0.8rem';
-                        
-
-                        // Preparamos línea 2 (la usaremos solo si atendida)
-                        const linea2 = document.createElement('div');
-                        linea2.style.fontSize = '0.8rem';   // ← un poco más grande                        
-                        linea2.style.marginTop = '2px';     // ← espacio con la línea 1
-
                         if (esMedico === 'SI') {
                             const link = document.createElement('a');
                             link.href = 'http://192.168.1.26/mangua_med/consulta_paciente.aspx?P=' + idPaciente;
@@ -481,41 +474,55 @@
                             link.target = '_blank';
                             linea1.appendChild(link);
                         } else {
-                            linea1.innerText = title;
+                            linea1.textContent = title;
                         }
-
                         container.appendChild(linea1);
 
-                        // 🔰 Insignia + texto “Atendida”
-                        if (atendida) {
-                            // linea2.textContent = 'Atendida';
-                            // container.appendChild(linea2);
+                        // ── NUEVO: Wrap de insignias en esquina superior derecha ──
+                        // ── Wrap de insignias ──
+                        const badgeWrap = document.createElement('div');
+                        badgeWrap.style.position = 'absolute';
+                        badgeWrap.style.top = '4px';
+                        badgeWrap.style.right = '4px';
+                        badgeWrap.style.display = 'flex';
+                        badgeWrap.style.gap = '4px';
+                        badgeWrap.style.zIndex = '3'; // <- asegúralo
+                        container.appendChild(badgeWrap);
 
-                            const badge = document.createElement('span');
-                            // Usa Font Awesome si está disponible:
-                            badge.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
-                            // Fallback si FA no está cargado:
-                            if (!badge.querySelector('i')) badge.textContent = '✓';
+                        const makeBadge = (bg, iconClass, fallbackChar, title) => {
+                            const b = document.createElement('span');
+                            b.title = title || '';
+                            b.innerHTML = iconClass ? `<i class="fas ${iconClass}" aria-hidden="true"></i>` : '';
+                            if (!b.querySelector('i')) b.textContent = fallbackChar;
+                            b.style.width = '18px';
+                            b.style.height = '18px';
+                            b.style.borderRadius = '50%';
+                            b.style.display = 'inline-flex';
+                            b.style.alignItems = 'center';
+                            b.style.justifyContent = 'center';
+                            b.style.background = bg;
+                            b.style.color = '#fff';
+                            b.style.fontSize = '10px';
+                            b.style.lineHeight = '18px';
+                            b.style.boxShadow = '0 0 0 1px rgba(0,0,0,.15)';
+                            b.style.zIndex = '4';
+                            return b;
+                        };
 
-                            badge.style.position = 'absolute';
-                            badge.style.top = '2px';
-                            badge.style.right = '2px';
-                            badge.style.width = '18px';
-                            badge.style.height = '18px';
-                            badge.style.display = 'inline-flex';
-                            badge.style.alignItems = 'center';
-                            badge.style.justifyContent = 'center';
-                            badge.style.borderRadius = '50%';
-                            badge.style.background = '#198754';
-                            badge.style.color = '#fff';
-                            badge.style.fontSize = '10px';
-                            badge.style.lineHeight = '18px';
-                            badge.style.boxShadow = '0 0 0 1px rgba(0,0,0,.15)';
-
-                            container.appendChild(badge);
+                        // Azul “fuerte no brillante”
+                        if (vitalesTomados) {
+                            badgeWrap.appendChild(
+                            makeBadge('#0d47a1', 'fa-stethoscope', '🩺', 'Signos vitales tomados')
+                            );
                         }
 
-                        //console.log("Cita atendida: ", atendida);
+                        // Verde “atendida”
+                        if (atendida) {
+                            badgeWrap.appendChild(
+                            makeBadge('#198754', 'fa-check', '✓', 'Consulta atendida')
+                            );
+                        }
+
 
                         return { domNodes: [container] };
                     } else if (arg.view.type === 'dayGridMonth') {

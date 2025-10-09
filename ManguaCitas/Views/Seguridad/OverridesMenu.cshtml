@@ -2,11 +2,15 @@
 @{
     ViewData["Title"] = "Permisos de Menú por Usuario";
     var idUsuario = (int)ViewBag.IdUsuario;
+    var NombreCompleto = ViewBag.NombreCompleto;
+    var nomusuario = ViewBag.nomusuario;
+
+    var nom = string.IsNullOrWhiteSpace(NombreCompleto) ? nomusuario : NombreCompleto;
 }
 
 <div class="card card-primary">
     <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-user-shield"></i> Permisos de Menú — Usuario @idUsuario</h3>
+        <h3 class="card-title"><i class="fas fa-user-shield"></i> Permisos de Menú — Usuario: @nom</h3>
     </div>
     <div class="card-body">
         <div class="mb-2">

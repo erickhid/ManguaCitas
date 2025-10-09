@@ -10,20 +10,31 @@ using Microsoft.Extensions.Configuration;
 
 namespace ManguaCitas.Controllers
 {
-    [Authorize(Roles = "Admin,Supervisor")] // ajusta a tus roles
+    [Authorize(Roles = "Admin,Super")] // ajusta a tus roles
     public class SeguridadController : Controller
     {
         private readonly string _cs;
         //private readonly string _admu;
         public SeguridadController(IConfiguration cfg) => _cs = cfg.GetConnectionString("TrabajoSocial");
-       
+
         // UI: listar menús con estado HEREDA/ALLOW/DENY para un usuario
         public async Task<IActionResult> OverridesMenu(int idUsuario)
         {
-            var (idPerfil, ubicacion) = await GetPerfilYUbicacion(idUsuario);
-            ViewBag.IdUsuario = idUsuario;
+            // 1.1 Leer APP (ubicación) desde claims
+            var appClaim = User.FindFirst("APP")?.Value;
+            if (!int.TryParse(appClaim, out var ubicacion))
+                return BadRequest("No se pudo determinar la ubicación del usuario (claim APP).");
 
-            var items = await ListarMenusEstado(idUsuario, idPerfil, ubicacion);
+            // 1.2 Llamar helper (nuevo) que usa SP y devuelve idPerfil + nombre completo
+            var (idPerfil, nombreCompleto, nomusuario) = await GetPerfilYNombreAsync(idUsuario, ubicacion);
+
+            ViewBag.IdUsuario = idUsuario;
+            ViewBag.NombreCompleto = nombreCompleto;
+            ViewBag.nomusuario = nomusuario;
+
+            // Si tu ListarMenusEstado espera 'ubicacion' como string, dejamos ToString()
+            var items = await ListarMenusEstado(idUsuario, idPerfil, ubicacion.ToString());
+
             return View(items);
         }
 
@@ -52,18 +63,36 @@ namespace ManguaCitas.Controllers
             return Ok();
         }
 
-        // ——— helpers ———
-        private async Task<(int idPerfil, string? ubicacion)> GetPerfilYUbicacion(int idUsuario)
+        private async Task<(int idPerfil, string nombreCompleto, string nomusuario)>
+                GetPerfilYNombreAsync(int idUsuario, int ubicacion)
         {
-            using var cn = new SqlConnection(_cs);
+            using var cn = new SqlConnection(_cs); // _cs: cadena a BDTrabajoSocial (o donde esté el SP)
             await cn.OpenAsync();
-            using var cmd = new SqlCommand("SELECT IdPerfil, IdBDAcceso FROM BDAdminUsuarios.dbo.Usuario WHERE IdUsuario=@p", cn);
-            cmd.Parameters.AddWithValue("@p", idUsuario);
+
+            using var cmd = new SqlCommand("dbo.sp_Seg_UsuarioPerfilYNombre", cn)
+            {
+                CommandType = CommandType.StoredProcedure,
+                CommandTimeout = 30
+            };
+            cmd.Parameters.Add("@IdUsuario", SqlDbType.Int).Value = idUsuario;
+            cmd.Parameters.Add("@Ubicacion", SqlDbType.Int).Value = ubicacion;
+
             using var rd = await cmd.ExecuteReaderAsync();
             if (await rd.ReadAsync())
-                return (rd.GetInt32(0), rd.IsDBNull(1) ? null : Convert.ToString(rd.GetInt32(1)));
-            return (0, null);
+            {
+                var idPerfil = rd.GetInt32(rd.GetOrdinal("IdPerfil"));
+                var idxNom = rd.GetOrdinal("NombreCompleto");
+                var nomusu = rd.GetOrdinal("NomUsuario");
+                var nombre = rd.IsDBNull(idxNom) ? "" : rd.GetString(idxNom);
+                var nomusuario = rd.GetString(nomusu);
+                return (idPerfil, nombre, nomusuario);
+            }
+
+            // No hay cruce usuario-ubicación
+            return (0, string.Empty, string.Empty);
         }
+
+
 
         private async Task<List<MenuEstadoDto>> ListarMenusEstado(int idUsuario, int idPerfil, string? ubicacion)
         {
@@ -109,7 +138,8 @@ namespace ManguaCitas.Controllers
             public int? IdUsuario { get; set; }
             public string? Usuario { get; set; } = "";
             public string? NombreCompleto { get; set; }
-            public string? Perfil { get; set; } = "";            
+            public string? Perfil { get; set; } = ""; 
+            public string? Unidad { get; set; }
             public string? EsActivo { get; set; }
         }
 
@@ -145,7 +175,8 @@ namespace ManguaCitas.Controllers
                     IdUsuario = rd.GetInt32(rd.GetOrdinal("IdUsuario")),
                     Usuario = rd.GetString(rd.GetOrdinal("NomUsuario")),
                     NombreCompleto = rd.GetString(rd.GetOrdinal("NombreCompleto")),
-                    Perfil = rd.GetString(rd.GetOrdinal("Perfil")),                    
+                    Perfil = rd.GetString(rd.GetOrdinal("Perfil")), 
+                    Unidad = rd.GetString(rd.GetOrdinal("Unidad")),
                     EsActivo = rd.GetString(rd.GetOrdinal("Estatus"))
                 });
             }
