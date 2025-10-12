@@ -1,0 +1,151 @@
+﻿@{
+    ViewData["Title"] = "Citas futuras por NHC";
+}
+
+<div class="card card-primary">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-calendar-check"></i> Citas futuras</h3>
+    </div>
+
+    <div class="card-body">
+        <form id="formBuscar" class="row g-2 mb-3" onsubmit="return false;">
+            <div class="col-sm-4">
+                <input id="txtNHC" class="form-control" placeholder="Ingrese NHC" autocomplete="off" />
+            </div>
+            <div class="col-sm-3">
+                <button id="btnBuscar" class="btn btn-primary">
+                    <i class="fas fa-search"></i> Buscar
+                </button>
+            </div>
+        </form>
+
+        <div id="alerta" class="alert d-none"></div>
+
+        <div id="contenedorResultados">
+            <!-- aquí se inyecta el acordeón -->
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Helper: formatea TimeSpan (p.ej. "07:20:00") a "HH:mm"
+        function fmtHora(hhmmss) {
+            if (!hhmmss) return "";
+            // hhmmss puede venir como "07:20:00" -> cortamos a 5
+            return hhmmss.substring(0,5);
+        }
+
+        // Helper: formatea fecha ISO a "dddd dd/MM/yyyy" (sin lib externa, lo haremos simple)
+        function fmtFechaISO(iso) {
+            const d = new Date(iso);
+            if (isNaN(d)) return iso;
+            // Intl para español (si tu proyecto está con es-GT/es-ES)
+            return d.toLocaleDateString('es-ES', { weekday:'long', day:'2-digit', month:'2-digit', year:'numeric' });
+        }
+
+        async function buscar() {
+            const nhc = document.getElementById('txtNHC').value.trim();
+            const alerta = document.getElementById('alerta');
+            const destino = document.getElementById('contenedorResultados');
+
+            alerta.className = 'alert d-none';
+            alerta.innerText = '';
+            destino.innerHTML = '';
+
+            if (!nhc) {
+                alerta.className = 'alert alert-warning';
+                alerta.innerText = 'Por favor, ingrese un NHC.';
+                return;
+            }
+
+            try {
+                const url = `/api/CitasApi/CitasFuturasPorNHC?nhc=${encodeURIComponent(nhc)}`;
+                const res = await fetch(url, { method: 'GET' });
+                if (!res.ok) {
+                    const txt = await res.text();
+                    throw new Error(`Error ${res.status}: ${txt}`);
+                }
+
+                /** Espera:
+                 * [
+                 *   { fecha: "2025-10-12T00:00:00", citas: [ { fechaProximaCita, horaIni, horaFn, idHorario, idCitaGeneral, tipoCita, nombreEspecialidad } ] },
+                 *   ...
+                 * ]
+                 */
+                const data = await res.json();
+                if (!data || data.length === 0) {
+                    alerta.className = 'alert alert-info';
+                    alerta.innerText = 'No hay citas futuras para el NHC indicado.';
+                    return;
+                }
+
+                // Renderizar acordeón
+                const accId = 'accCitasFuturas';
+                let html = `<div class="accordion" id="${accId}">`;
+                data.forEach((grupo, ix) => {
+                    const collapseId = `col_${ix}`;
+                    const fechaTxt = fmtFechaISO(grupo.fecha);
+                    const total = (grupo.citas || []).length;
+
+                    html += `
+                    <div class="accordion-item mb-2">
+                      <h2 class="accordion-header" id="hd_${ix}">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                          ${fechaTxt} <span class="badge bg-secondary ms-2">${total} cita(s)</span>
+                        </button>
+                      </h2>
+                      <div id="${collapseId}" class="accordion-collapse collapse" data-bs-parent="#${accId}">
+                        <div class="accordion-body p-2">
+                          <div class="table-responsive">
+                            <table class="table table-sm table-striped align-middle mb-0">
+                              <thead class="table-light">
+                                <tr>
+                                  <th style="width:160px;">Horario</th>
+                                  <th>Especialidad</th>
+                                  <th>Tipo de cita</th>
+                                  <th style="width:1%; white-space:nowrap;">Acciones</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                ${ (grupo.citas || []).map(c => `
+                                  <tr>
+                                    <td class="text-nowrap">${fmtHora(c.horaIni)} - ${fmtHora(c.horaFn)}</td>
+                                    <td>${c.nombreEspecialidad ?? ''}</td>
+                                    <td>${c.tipoCita ?? ''}</td>
+                                    <td class="text-nowrap">
+                                      <button class="btn btn-xs btn-outline-primary" onclick="verDetalle(${c.idCitaGeneral})" title="Ver detalle">
+                                        <i class="fas fa-eye"></i>
+                                      </button>
+                                    </td>
+                                  </tr>
+                                `).join('') }
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    </div>`;
+                });
+                html += `</div>`;
+
+                destino.innerHTML = html;
+
+            } catch (err) {
+                console.error(err);
+                alerta.className = 'alert alert-danger';
+                alerta.innerText = `Ocurrió un error al consultar las citas: ${err.message}`;
+            }
+        }
+
+        function verDetalle(idCitaGeneral){
+            // TODO: implementa el flujo que uses (modal, navegación, etc.)
+            console.log("Ver detalle cita:", idCitaGeneral);
+        }
+
+        document.getElementById('btnBuscar').addEventListener('click', buscar);
+        document.getElementById('txtNHC').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') buscar();
+        });
+    </script>
+}

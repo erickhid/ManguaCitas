@@ -23,6 +23,7 @@ builder.Services.AddMemoryCache();
 // Servicio del menú (DI)
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<ISeguridadService, SeguridadService>();
+builder.Services.AddScoped<ICitasFuturasService, CitasFuturasService>();
 
 builder.Services.AddControllersWithViews();
 

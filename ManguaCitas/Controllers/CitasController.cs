@@ -49,26 +49,54 @@ namespace ManguaCitas.Controllers
 
                         if (vista == "dayGridMonth")
                         {
-                            command.CommandText = "sp_CitasResumenMensual";
-                            command.CommandType = CommandType.StoredProcedure;
-
-                            command.Parameters.AddWithValue("@FechaInicio", startorg.Date);
-                            command.Parameters.AddWithValue("@FechaFin", endorg.Date);
-                            command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value);
-                            command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value);
-                            command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value);
+                            command.CommandText = "sp_CitasResumenMensual"; 
+                            command.CommandType = CommandType.StoredProcedure; 
+                            command.Parameters.AddWithValue("@FechaInicio", startorg.Date); 
+                            command.Parameters.AddWithValue("@FechaFin", endorg.Date); 
+                            command.Parameters.AddWithValue("@Usuario", !string.IsNullOrEmpty(usuario) ? (object)usuario : DBNull.Value); 
+                            command.Parameters.AddWithValue("@IdMedico", IdMedico.HasValue ? (object)IdMedico.Value : DBNull.Value); 
+                            command.Parameters.AddWithValue("@IdEspecialidad", idEspecialidad.HasValue ? (object)idEspecialidad.Value : DBNull.Value); 
                             command.Parameters.AddWithValue("@Rol", !string.IsNullOrEmpty(rol) ? (object)rol : DBNull.Value);
 
                             using (var reader = await command.ExecuteReaderAsync())
                             {
                                 while (await reader.ReadAsync())
                                 {
-                                    eventos.Add(new
+                                    var fecha = reader.GetDateTime(reader.GetOrdinal("Fecha")).Date;
+                                    var total = reader.GetInt32(reader.GetOrdinal("TotalCitas"));
+
+                                    bool esNoDisp = false;
+                                    var ordND = reader.GetOrdinal("EsNoDisponible");
+                                    if (ordND >= 0 && !reader.IsDBNull(ordND))
+                                        esNoDisp = reader.GetBoolean(ordND);
+
+                                    // Armado del evento mensual
+                                    if (esNoDisp)
                                     {
-                                        title = reader.GetInt32(reader.GetOrdinal("TotalCitas")) + " citas",
-                                        start = reader.GetDateTime(reader.GetOrdinal("Fecha")).ToString("yyyy-MM-dd"),
-                                        allDay = true
-                                    });
+                                        eventos.Add(new
+                                        {
+                                            title = "No Disponible",
+                                            start = fecha.ToString("yyyy-MM-dd"),
+                                            allDay = true,
+
+                                            // útil para que tu JS lo detecte
+                                            extendedProps = new { esNoDisponible = true },
+
+                                            // opcional: ya lo mandamos como background gris desde el servidor
+                                            display = "background",
+                                            backgroundColor = "#e9ecef",
+                                            borderColor = "#e9ecef"
+                                        });
+                                    }
+                                    else
+                                    {
+                                        eventos.Add(new
+                                        {
+                                            title = total + " citas",
+                                            start = fecha.ToString("yyyy-MM-dd"),
+                                            allDay = true
+                                        });
+                                    }
                                 }
                             }
                         }
@@ -88,6 +116,7 @@ namespace ManguaCitas.Controllers
                             {
                                 while (await reader.ReadAsync())
                                 {
+                                    // flags tal como hoy
                                     bool atendida = false;
                                     if (!reader.IsDBNull(reader.GetOrdinal("Atendida")))
                                     {
@@ -104,22 +133,61 @@ namespace ManguaCitas.Controllers
                                         else if (int.TryParse(rawV.ToString(), out var nv)) vitales = (nv != 0);
                                     }
 
-                                    eventos.Add(new
+                                    var tipo = reader["Tipo"]?.ToString()?.ToUpperInvariant() ?? "CITA";
+                                    var start = Convert.ToDateTime(reader["Start"]).ToString("s");
+                                    var end = Convert.ToDateTime(reader["End"]).ToString("s");
+                                    var resourceId = Convert.ToInt32(reader["IdMedico"]);
+
+                                    // Color sugerido desde el SP para no “adivinar” aquí
+                                    var colorHex = reader["ColorCohorte"]?.ToString();
+
+                                    // Para background events
+                                    bool esBackground = (tipo == "DESCANSO" || tipo == "BLOQUEO" || tipo == "AUSENCIA");
+
+                                    // Título seguro (puede venir NULL en descansos/bloqueos/ausencias)
+                                    var title = reader["Title"] == DBNull.Value ? tipo : reader["Title"].ToString();
+
+                                    // Construcción del evento:
+                                    if (esBackground)
                                     {
-                                        id = reader["Id"].ToString(),
-                                        title = reader["Title"].ToString(),
-                                        start = Convert.ToDateTime(reader["Start"]).ToString("s"),
-                                        end = Convert.ToDateTime(reader["End"]).ToString("s"),
-                                        resourceId = Convert.ToInt32(reader["IdMedico"]),
-                                        extendedProps = new
+                                        eventos.Add(new
                                         {
-                                            idPaciente = reader["CodigoPaciente"].ToString(),
-                                            nombreMedico = reader["NombreMedico"].ToString(),
-                                            colorCohorte = reader["ColorCohorte"].ToString(),
-                                            atendida = atendida,
-                                            vitales = vitales
-                                        }
-                                    });
+                                            id = reader["Id"].ToString(),
+                                            title = title,
+                                            start = start,
+                                            end = end,
+                                            resourceId = resourceId,
+                                            display = "background",
+                                            backgroundColor = colorHex,
+                                            borderColor = colorHex,
+                                            // props mínimas (sin badges)
+                                            extendedProps = new
+                                            {
+                                                tipo = tipo,
+                                                nombreMedico = reader["NombreMedico"]?.ToString()
+                                            }
+                                        });
+                                    }
+                                    else
+                                    {
+                                        eventos.Add(new
+                                        {
+                                            id = reader["Id"].ToString(),
+                                            title = reader["Title"].ToString(),
+                                            start = start,
+                                            end = end,
+                                            resourceId = resourceId,
+                                            extendedProps = new
+                                            {
+                                                idPaciente = reader["CodigoPaciente"].ToString(),
+                                                nombreMedico = reader["NombreMedico"].ToString(),
+                                                colorCohorte = reader["ColorCohorte"].ToString(),
+                                                atendida = atendida,
+                                                vitales = vitales,
+                                                tipo = tipo
+                                            }
+                                        });
+                                    }
                                 }
                             }
                         }
@@ -370,9 +438,58 @@ namespace ManguaCitas.Controllers
             }
 
             return Json(lista);
-        }    
+        }
 
+        [HttpGet]
+        public IActionResult FuturasPorNHC()
+        {
+            var vm = new CitasFuturasVM();
+            return View(vm);
+        }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> FuturasPorNHC(string nhc)
+        {
+            var vm = new CitasFuturasVM { NHC = nhc?.Trim() ?? "" };
+
+            if (string.IsNullOrWhiteSpace(vm.NHC))
+            {
+                ModelState.AddModelError(nameof(vm.NHC), "Ingrese un NHC.");
+                return View(vm);
+            }
+
+            // 1) Datos básicos del paciente
+            vm.PacienteTS = (await _context.Set<PacientesTSDto>()
+                .FromSqlInterpolated($@"EXEC dbo.sp_TS_ObtenerDatosPaciente_Modal 
+                                        @IdPaciente={DBNull.Value}, 
+                                        @NHC={vm.NHC}")
+                .AsNoTracking()
+                .ToListAsync())
+                .FirstOrDefault();
+
+            // 2) Citas futuras
+            var citas = await _context.Set<CitaFuturaDto>()
+                .FromSqlInterpolated($@"EXEC dbo.sp_CitasFuturasPorNHC @NHC={vm.NHC}")
+                .AsNoTracking()
+                .ToListAsync();
+
+            // 3) Agrupación/orden en memoria
+            vm.GruposPorFecha = citas
+                .GroupBy(c => c.FechaProximaCita)
+                .OrderBy(g => g.Key)
+                .ToDictionary(
+                    g => g.Key!.Value,
+                    g => g.OrderBy(x => x.HoraIni).ToList()
+                );
+
+            return View(vm);
+        }
+
+        public IActionResult Reasignar()
+        {
+            return View();
+        }
 
     }
 }

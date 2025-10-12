@@ -152,8 +152,15 @@ public partial class TrabajoSocialContext : DbContext
 
     public DbSet<MenuUbicacion> MenuUbicaciones { get; set; }
 
+    public DbSet<CitaFuturaDto> CitasFuturas { get; set; }
+
+    public DbSet<PacientesTSDto> PacientesTS => Set<PacientesTSDto>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<CitaFuturaDto>().HasNoKey(); // resultado de SP
+        modelBuilder.Entity<PacientesTSDto>().HasNoKey();        
+
         modelBuilder.Entity<Medico>().ToTable("Profesionales");
 
         modelBuilder.Entity<MenuItem>(e =>

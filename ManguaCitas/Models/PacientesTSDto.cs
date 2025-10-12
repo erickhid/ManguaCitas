@@ -27,6 +27,13 @@
         public string? ConoceTXTelefono2 { get; set; }
         public string? ConoceTXTelefono3 { get; set; }
         public string? ConoceTXTelefono4 { get; set; }
+
+        public string? PerteneceTelefono1Desc { get; set; }
+        public string? PerteneceTelefono2Desc { get; set; }
+        public string? PerteneceTelefono3Desc { get; set; }
+        public string? PerteneceTelefono4Desc { get; set; }
+
+        public string? Nombre { get; set; }
     }
 
 }

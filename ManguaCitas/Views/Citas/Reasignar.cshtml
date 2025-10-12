@@ -1,0 +1,317 @@
+﻿@{
+    ViewData["Title"] = "Reasignar Citas por Médico";
+}
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Anti
+
+<div class="card">
+    <div class="card-header" style="background:#606eb2;color:#fff;">
+        <h3 class="card-title"><i class="fas fa-random me-2"></i> Reasignar citas</h3>
+    </div>
+
+    <div class="card-body">
+        <form id="frmReasignar" onsubmit="return false;">
+            <input type="hidden" id="__RequestVerificationToken" value="@Anti.GetAndStoreTokens(Context).RequestToken" />
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Especialidad</label>
+                    <select id="IdEspecialidad" class="form-select" required></select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Médico Origen</label>
+                    <select id="IdMedicoOrigen" class="form-select" required></select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Médico Destino</label>
+                    <select id="IdMedicoDestino" class="form-select" required></select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Fecha inicio</label>
+                    <input type="date" id="FechaInicio" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha fin (opcional)</label>
+                    <input type="date" id="FechaFin" class="form-control" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Motivo</label>
+                    <input type="text" id="MotivoCambio" class="form-control" maxlength="200"
+                           value="Reasignación de citas a otro médico" />
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <button id="btnReasignar" class="btn text-white" style="background:#606eb2;">
+                    <i class="fas fa-check me-1"></i> Ejecutar
+                </button>
+            </div>
+        </form>
+
+        <hr />
+
+        <div id="resultados" style="display:none;">
+            <h5>Resultado</h5>
+            <div class="row">
+                <div class="col-md-4"><strong>Total origen:</strong> <span id="tot-origen">0</span></div>
+                <div class="col-md-4"><strong>Candidatas:</strong> <span id="tot-candidatas">0</span></div>
+                <div class="col-md-4"><strong>Movidas:</strong> <span id="tot-movidas">0</span></div>
+            </div>
+
+            <h6 class="mt-3">Citas movidas</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped" id="tbl-movidas">
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Paciente</th>
+                            <th>Origen</th>
+                            <th>Destino</th>
+                            <th>Fecha</th>
+                            <th>Horario</th>
+                            <th>Especialidad</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <h6 class="mt-3">No movidas</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped" id="tbl-nomovidas">
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Paciente</th>
+                            <th>NHC</th>
+                            <th>Origen</th>
+                            <th>Fecha</th>
+                            <th>Horario</th>
+                            <th>Especialidad</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const basePath = document.body.dataset.basepath;
+        const apiBase = `${basePath}/api/CitasApi`;
+
+        const $esp  = document.getElementById('IdEspecialidad');
+        const $ori  = document.getElementById('IdMedicoOrigen');
+        const $dst  = document.getElementById('IdMedicoDestino');
+        const $fi   = document.getElementById('FechaInicio');
+        const $ff   = document.getElementById('FechaFin');
+        const $mot  = document.getElementById('MotivoCambio');
+        const $btn  = document.getElementById('btnReasignar');
+
+        const $resWrap = document.getElementById('resultados');
+        const $totOrigen = document.getElementById('tot-origen');
+        const $totCand   = document.getElementById('tot-candidatas');
+        const $totMov    = document.getElementById('tot-movidas');
+        const $tblMov    = document.querySelector('#tbl-movidas tbody');
+        const $tblNoMov  = document.querySelector('#tbl-nomovidas tbody');
+
+        async function getJson(relativeOrFull) {
+            const full = /^https?:\/\//i.test(relativeOrFull)
+            ? relativeOrFull
+            : `${apiBase}/${relativeOrFull.replace(/^\/+/, '')}`;
+
+            const res = await fetch(full, {
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            redirect: 'follow'
+            });
+
+            const ct = res.headers.get('content-type') || '';
+            const finalUrl = res.url || full;
+
+            if (res.status === 401 || res.status === 403) {
+                window.location.href = `${basePath}/Cuenta/Login`;
+                throw new Error(`HTTP ${res.status} (auth)`);
+            }
+            if (ct.includes('text/html') && finalUrl.toLowerCase().includes('/cuenta/login')) {
+                window.location.href = finalUrl;
+                throw new Error('Redirected to login');
+            }
+
+            if (!res.ok) {
+                const body = await res.text().catch(() => '');
+                const err = new Error(`HTTP ${res.status} on ${full}`);
+                err.details = body;
+                console.error('getJson error:', err, body);
+                throw err;
+            }
+
+            return res.json();
+        }
+
+        async function postJson(relativeOrFull, body) {
+            const full = /^https?:\/\//i.test(relativeOrFull)
+            ? relativeOrFull
+            : `${apiBase}/${relativeOrFull.replace(/^\/+/, '')}`;
+
+            const token = document.getElementById('__RequestVerificationToken')?.value || '';
+            const res = await fetch(full, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify(body)
+            });
+
+            const ct = res.headers.get('content-type') || '';
+            const finalUrl = res.url || full;
+
+            if (res.status === 401 || res.status === 403) {
+                window.location.href = `${basePath}/Cuenta/Login`;
+                return null;
+            }
+            if (ct.includes('text/html') && finalUrl.toLowerCase().includes('/cuenta/login')) {
+                window.location.href = finalUrl;
+                return null;
+            }
+
+            if (!res.ok) {
+                const bodyText = await res.text().catch(() => '');
+                console.error('postJson error:', res.status, full, bodyText);
+                throw new Error(`HTTP ${res.status} on ${full}: ${bodyText}`);
+            }
+            return res.json();
+        }
+
+        function fillSelect(sel, items, placeholder) {
+            sel.innerHTML = '';
+            const opt0 = document.createElement('option');
+            opt0.value = '';
+            opt0.textContent = placeholder;
+            sel.appendChild(opt0);
+            for (const it of items) {
+                const opt = document.createElement('option');
+                opt.value = it.id ?? it.Id ?? it.ID;
+                opt.textContent = it.nombre ?? it.Nombre ?? it.NOMBRE;
+                sel.appendChild(opt);
+            }
+        }
+
+        async function loadEspecialidades() {
+            const data = await getJson('especialidades');
+            fillSelect($esp, data, 'Seleccione especialidad');
+        }
+
+        async function loadMedicos(especialidad) {
+            if (!especialidad) { fillSelect($ori, [], 'Seleccione...'); fillSelect($dst, [], 'Seleccione...'); return; }
+            const data = await getJson(`medicos?especialidad=${encodeURIComponent(especialidad)}`);
+            fillSelect($ori, data, 'Seleccione médico origen');
+            fillSelect($dst, data, 'Seleccione médico destino');
+        }
+
+        $esp.addEventListener('change', () => loadMedicos($esp.value));
+
+        $btn.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    IdEspecialidad: parseInt($esp.value),
+                    IdMedicoOrigen: parseInt($ori.value),
+                    IdMedicoDestino: parseInt($dst.value),
+                    FechaInicio: $fi.value,
+                    FechaFin: $ff.value || null,
+                    MotivoCambio: $mot.value || null
+                };
+
+                if (!payload.IdEspecialidad || !payload.IdMedicoOrigen || !payload.IdMedicoDestino || !payload.FechaInicio) {
+                    Swal.fire({ icon: 'warning', title: 'Campos requeridos', text: 'Complete todos los campos obligatorios.' });
+                    return;
+                }
+                if (payload.IdMedicoOrigen === payload.IdMedicoDestino) {
+                    Swal.fire({ icon: 'warning', title: 'Validación', text: 'El médico destino no puede ser igual al médico origen.' });
+                    return;
+                }
+
+                $btn.disabled = true;
+
+                const resp = await postJson('reasignar', payload);
+                if (!resp) return; // redirigió
+
+                // Log para inspección si vuelve a fallar
+                console.debug('Reasignar response:', resp);
+
+                // Normaliza claves (camel o Pascal)
+                const tot      = resp.totales ?? resp.Totales ?? {};
+                const movidas  = resp.movidas ?? resp.Movidas ?? [];
+                const noMov    = resp.noMovidas ?? resp.NoMovidas ?? [];
+
+                // Totales: también normaliza las propiedades internas
+                $totOrigen.textContent = (tot.totalOrigen ?? tot.TotalOrigen ?? 0);
+                $totCand.textContent   = (tot.candidatas  ?? tot.Candidatas  ?? 0);
+                $totMov.textContent    = (tot.movidas     ?? tot.Movidas     ?? 0);
+
+                // Tablas
+                $tblMov.innerHTML = '';
+                for (const r of movidas) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                    <td>${r.idCitaGeneral ?? r.IdCitaGeneral}</td>
+                    <td>${r.idPaciente ?? r.IdPaciente}</td>
+                    <td>${r.idMedicoOrigen ?? r.IdMedicoOrigen}</td>
+                    <td>${r.idMedicoDestino ?? r.IdMedicoDestino}</td>
+                    <td>${new Date(r.fechaProximaVisita ?? r.FechaProximaVisita).toLocaleString()}</td>
+                    <td>${r.idHorario ?? r.IdHorario}</td>
+                    <td>${r.idEspecialidad ?? r.IdEspecialidad}</td>`;
+                    $tblMov.appendChild(tr);
+                }
+
+                $tblNoMov.innerHTML = '';
+                for (const r of noMov) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                    <td>${r.idCitaGeneral ?? r.IdCitaGeneral}</td>
+                    <td>${r.idPaciente ?? r.IdPaciente}</td>
+                    <td>${r.nhc ?? r.NHC ?? ''}</td>
+                    <td>${r.idMedicoOrigen ?? r.IdMedicoOrigen}</td>
+                    <td>${new Date(r.fechaProximaVisita ?? r.FechaProximaVisita).toLocaleString()}</td>
+                    <td>${r.idHorario ?? r.IdHorario}</td>
+                    <td>${r.idEspecialidad ?? r.IdEspecialidad}</td>
+                    <td>${r.motivoNoMovimiento ?? r.MotivoNoMovimiento ?? ''}</td>`;
+                    $tblNoMov.appendChild(tr);
+                }
+
+                $resWrap.style.display = 'block';
+
+            } catch (e) {
+                console.error(e);
+                Swal.fire({ icon: 'warning', title: 'No se pudo completar la reasignación', text: 'Revisa la consola para más detalles.' });
+            } finally {
+                $btn.disabled = false;
+            }
+        });
+
+        // init
+        document.addEventListener('DOMContentLoaded', async () => {
+            // fecha inicio por defecto: hoy
+            const hoy = new Date();
+            const yyyy = hoy.getFullYear();
+            const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+            const dd = String(hoy.getDate()).padStart(2, '0');
+            $fi.value = `${yyyy}-${mm}-${dd}`;
+
+            await loadEspecialidades();
+        });
+    </script>
+}

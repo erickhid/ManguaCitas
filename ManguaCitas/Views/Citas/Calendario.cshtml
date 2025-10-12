@@ -31,6 +31,17 @@
     .fc-timegrid-slot {
         height: 40px !important;
     }
+
+    /* === Unificar color de fondos en vistas por hora === */
+    /* timeGridDay y resourceTimeGridDay usan timegrid */
+    .fc .fc-timegrid .fc-bg-event,
+    .fc .fc-timegrid .fc-bgevent,
+    .fc .fc-resource-timegrid .fc-bg-event,
+    .fc .fc-resource-timegrid .fc-bgevent {
+        background: #F3E8FF !important;
+        border-color: #F3E8FF !important;
+        opacity: 1 !important; /* evita grises dobles por transparencias acumuladas */
+    }
 </style>
 
 <!-- Encabezado del contenido -->
@@ -91,6 +102,9 @@
     <script>
         let calendar; //variable global
         const basePath = document.body.dataset.basepath;
+
+        // YYYY-MM-DD de días "No Disponible" en la vista mensual
+        var fechasNoDispSet = new Set();
 
         // recuerda: true = mostrar ausentes (default)
         const _savedMostrarAusentes = localStorage.getItem('mostrarAusentes');
@@ -234,7 +248,7 @@
                 resourceLabelContent: function (arg) {
                     const ep = arg.resource.extendedProps || {};
                     const estado = ep.estado || 'Disponible';
-                    const bg = ep.color || (estado === 'Ausente' ? '#f8d7da' : '');
+                    const bg = ep.color || (estado === 'Ausente' ? '#4f5154' : '');
                     const fg = ep.textColor || (estado === 'Ausente' ? '#842029' : '');
                     const n = (typeof ep.citasDia === 'number') ? ep.citasDia : 0;
 
@@ -288,7 +302,6 @@
 
                     return { domNodes: [wrap] };
                 },
-
                 resources: function (fetchInfo, successCallback, failureCallback) {
                     const idMedicoSeleccionado = $('#filtroMedico').val() || null;
                     // console.log("Llamando a ObtenerMedicosComoRecursos con:", {
@@ -387,6 +400,19 @@
                         success: function (data) {
                             if (Array.isArray(data)) {
                                 //console.log("Datos devueltos: ", data)
+                                if (vistaActiva === 'dayGridMonth') {
+                                    fechasNoDispSet.clear();
+                                    for (const ev of (Array.isArray(data) ? data : [])) {
+                                        // Detecta ND (por título o por bandera si la agregas en extendedProps)
+                                        const t = (ev.title || '').toString().trim().toLowerCase();
+                                        const esNoDisp = t === 'no disponible' || (ev.extendedProps && ev.extendedProps.EsNoDisponible === true);
+                                        if (esNoDisp) {
+                                            // 'start' viene como 'yyyy-MM-dd' (tu backend lo hace así)
+                                            const dateStr = (ev.start || '').toString().slice(0, 10);
+                                            if (dateStr) fechasNoDispSet.add(dateStr);
+                                        }
+                                    }
+                                }
                                 successCallback(data);
                             } else {
                                 failureCallback();
@@ -417,7 +443,74 @@
                     const offsetPorMedico = (idMedico % 10) * 2; // da un pequeño desplazamiento horizontal
                     info.el.style.marginLeft = offsetPorMedico + "px";
 
-                    
+                    const tipo = (info.event.extendedProps?.tipo || '').toUpperCase();
+                    if (info.event.display === 'background' && (tipo === 'DESCANSO' || tipo === 'BLOQUEO' || tipo === 'AUSENCIA')) {
+                        const badge = document.createElement('div');
+                        badge.textContent = tipo; // o solo un ícono si prefieres
+                        badge.style.position = 'absolute';
+                        badge.style.top = '2px';
+                        badge.style.left = '2px';
+                        badge.style.fontSize = '10px';
+                        badge.style.padding = '2px 4px';
+                        //badge.style.background = 'rgba(0,0,0,.25)';
+                        badge.style.color = '#fff';
+                        badge.style.borderRadius = '3px';
+                        info.el.appendChild(badge);
+                    }
+
+                    // === dayGridMonth: pintar días "No Disponible" como background ===
+                    if (info.view.type === 'dayGridMonth') {
+                        const titulo = (info.event.title || '').toString().trim().toLowerCase();
+                        const esNoDisp = titulo === 'no disponible' ||
+                                        (info.event.extendedProps && info.event.extendedProps.esNoDisponible === true);
+
+                        if (esNoDisp) {
+                        // 1) Convertir este evento a background
+                            try {
+                                info.event.setProp('display', 'background');
+                                info.event.setProp('backgroundColor', '#c5d4e5'); // gris suave
+                                info.event.setProp('borderColor', '#c5d4e5');
+                            } catch (e) 
+                            {
+                                // Si tu versión no permite setProp aquí, simplemente seguimos con el plan B (pintar la celda)
+                            }
+
+                            // 2) (Plan B / refuerzo visual) Pintar la celda del día
+                            const dayCell = info.el.closest('.fc-daygrid-day');
+                            if (dayCell) {
+                                dayCell.classList.add('fc-nday');
+                                const frame = dayCell.querySelector('.fc-daygrid-day-frame');
+                                if (frame) frame.style.background = '#c5d4e5';
+                            }
+                        }
+                    }
+
+                    // === Unificar color de background para DAILY (timeGridDay/resourceTimeGridDay) ===
+                    if (info.view.type === 'timeGridDay' || info.view.type === 'resourceTimeGridDay') {
+                        const t = (info.event.extendedProps?.tipo || '').toString().toUpperCase();
+                        const titulo = (info.event.title || '').toString().trim().toLowerCase();
+
+                        const esBGEvent = info.event.display === 'background';
+                        const esNDTitle = (titulo === 'no disponible');
+                        const esNDExt   = (info.event.extendedProps && info.event.extendedProps.esNoDisponible === true);
+                        const esNDay    = esBGEvent || esNDTitle || esNDExt || (t === 'DESCANSO' || t === 'BLOQUEO' || t === 'AUSENCIA');
+
+                        if (esNDay) {
+                        // 1) Forzar color por API (por si el backend puso otro)
+                        try {
+                            const ndCol = getComputedStyle(document.documentElement)
+                                            .getPropertyValue('--nday-daily-bg').trim() || '#F3E8FF';
+                            info.event.setProp('display', 'background');   // por si vino como "standard"
+                            info.event.setProp('backgroundColor', ndCol);
+                            info.event.setProp('borderColor', ndCol);
+                        } catch (e) { /* silencioso si la versión no lo permite aquí */ }
+
+                            // 2) Marcar el nodo renderizado para que el CSS unificado gane
+                            if (info.el) {
+                                info.el.classList.add('fc-nday-bg');
+                            }
+                        }
+                    }
                 },
                 eventContent: function (arg) {
                     const esMedico = '@ViewBag.EsMedico';
@@ -526,34 +619,26 @@
 
                         return { domNodes: [container] };
                     } else if (arg.view.type === 'dayGridMonth') {
-                        // Crear un contenedor para la fila clickeable
+                        const isNoDisp =
+                            (arg.event.title && arg.event.title.toString().trim().toLowerCase() === 'no disponible') ||
+                            (arg.event.extendedProps && arg.event.extendedProps.esNoDisponible === true);
+
                         const rowContainer = document.createElement('div');
-                        rowContainer.style.cursor = 'pointer'; // Hace que toda la fila sea clickeable
+                        rowContainer.style.cursor = 'pointer';
                         rowContainer.style.display = 'flex';
                         rowContainer.style.flexDirection = 'column';
-                        //rowContainer.style.justifyContent = 'center';
-                        //rowContainer.style.alignItems = 'center';
-                        //rowContainer.style.padding = '5px';
 
-                        // Aquí, `arg.event.title` representa el total de citas por día
                         const span = document.createElement('span');
-                        span.innerText = `Citas: ${arg.event.title}`;  // Usamos title que es el total de citas
-
-                        // Agregar la cantidad de citas al contenedor
-                        // span.style.fontSize = 'x-small';
-                        // span.style.color = 'black'; // Color del texto
-                        // span.style.marginTop = '5px'; // Agregar algo de espacio
-
-                        // Agregar el span al contenedor de la fila
+                        span.innerText = isNoDisp ? 'No Disponible' : `Citas: ${arg.event.title}`;
                         rowContainer.appendChild(span);
 
-                        // Manejar el clic en toda la fila
-                        rowContainer.addEventListener('click', function() {
-                            calendar.changeView('resourceTimeGridDay', arg.event.start); // Cambiar a la vista del día
+                        rowContainer.addEventListener('click', function () {
+                            calendar.changeView('resourceTimeGridDay', arg.event.start);
                         });
 
                         return { domNodes: [rowContainer] };
                     }
+
                     return;
                 }
             });

@@ -3,11 +3,14 @@ using ManguaCitas.Data.TrabajoSocial;
 using ManguaCitas.Models;
 using ManguaCitas.Models.TrabajoSocial;
 using ManguaCitas.Services;
+using ManguaCitas.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using System;
 using System.Data;
+using System.Security.Claims;
 
 namespace ManguaCitas.Controllers
 {
@@ -19,12 +22,14 @@ namespace ManguaCitas.Controllers
         private readonly IConfiguration _config;
         private readonly TrabajoSocialContext _context;
         private readonly ManguaSQLContext _contextPacBasales;
+        private readonly ICitasFuturasService _service;
 
-        public CitasApiController(IConfiguration config, TrabajoSocialContext context, ManguaSQLContext contextPacBasales)
+        public CitasApiController(IConfiguration config, TrabajoSocialContext context, ManguaSQLContext contextPacBasales, ICitasFuturasService service)
         {
             _config = config;
             _context = context;
             _contextPacBasales = contextPacBasales;
+            _service = service;
         }        
 
         [HttpPost("GuardarCita")]
@@ -1050,6 +1055,245 @@ namespace ManguaCitas.Controllers
             }
         }
 
+        // GET: api/citas/especialidades  -> lista para el combo (solo activas)
+        [HttpGet("especialidades")]
+        public async Task<IActionResult> GetEspecialidades()
+        {
+            var list = new List<object>();
+            await using var cn = (SqlConnection)_context.Database.GetDbConnection();
+            if (cn.State != ConnectionState.Open) await cn.OpenAsync();
+
+            var sql = @"SELECT IdEspecialidad, NombreEspecialidad
+                    FROM BDTrabajoSocial.dbo.Especialidades WITH (NOLOCK)
+                    WHERE Activo = 1
+                    ORDER BY NombreEspecialidad";
+
+            await using var cmd = new SqlCommand(sql, cn);
+            await using var rd = await cmd.ExecuteReaderAsync();
+            while (await rd.ReadAsync())
+            {
+                list.Add(new
+                {
+                    Id = rd.GetInt32(0),
+                    Nombre = rd.GetString(1)
+                });
+            }
+            return Ok(list);
+        }
+
+        // GET: api/citas/medicos?especialidad=#
+        [HttpGet("medicos")]
+        public async Task<IActionResult> GetMedicosPorEspecialidad([FromQuery] int especialidad)
+        {
+            if (especialidad <= 0) return BadRequest("Especialidad inválida.");
+
+            var list = new List<object>();
+            await using var cn = (SqlConnection)_context.Database.GetDbConnection();
+            if (cn.State != ConnectionState.Open) await cn.OpenAsync();
+
+            var sql = @"
+            SELECT P.IdMedico, P.NombreCorto
+            FROM BDTrabajoSocial.dbo.Profesionales P WITH (NOLOCK)
+            INNER JOIN BDTrabajoSocial.dbo.MedicosEspecialidades ME WITH (NOLOCK)
+                ON ME.IdMedico = P.IdMedico
+            WHERE ME.IdEspecialidad = @esp
+              AND P.EstatusMedico = 1
+            ORDER BY P.NombreCorto;";
+
+            await using var cmd = new SqlCommand(sql, cn);
+            cmd.Parameters.Add("@esp", SqlDbType.Int).Value = especialidad;
+
+            await using var rd = await cmd.ExecuteReaderAsync();
+            while (await rd.ReadAsync())
+            {
+                list.Add(new
+                {
+                    Id = rd.GetInt32(0),
+                    Nombre = rd.GetString(1)
+                });
+            }
+
+            return Ok(list);
+        }
+
+        // POST: api/citas/reasignar  -> ejecuta el SP
+        [HttpPost("reasignar")]
+        [ValidateAntiForgeryToken] // si posteas desde una vista MVC con antiforgery
+        public async Task<IActionResult> Reasignar([FromBody] ReasignarCitasVm vm)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            // Usuario de sesión para @UsuarioRegistro
+            // Primero intentamos ClaimTypes.Name, si no, "IdUsuario"
+            string usuarioRegistro =
+                User.FindFirst(ClaimTypes.Name)?.Value
+                ?? User.FindFirst("IdUsuario")?.Value
+                ?? "sistema";
+
+            await using var cn = (SqlConnection)_context.Database.GetDbConnection();
+            if (cn.State != ConnectionState.Open) await cn.OpenAsync();
+
+            await using var cmd = new SqlCommand("dbo.sp_ReasignarCitasMedico", cn)
+            {
+                CommandType = CommandType.StoredProcedure,
+                CommandTimeout = 90
+            };
+
+            cmd.Parameters.Add("@IdEspecialidad", SqlDbType.Int).Value = vm.IdEspecialidad;
+            cmd.Parameters.Add("@IdMedicoOrigen", SqlDbType.Int).Value = vm.IdMedicoOrigen;
+            cmd.Parameters.Add("@IdMedicoDestino", SqlDbType.Int).Value = vm.IdMedicoDestino;
+            cmd.Parameters.Add("@FechaInicio", SqlDbType.Date).Value = vm.FechaInicio.Date;
+            cmd.Parameters.Add("@FechaFin", SqlDbType.Date).Value = (object?)vm.FechaFin?.Date ?? DBNull.Value;
+            cmd.Parameters.Add("@UsuarioRegistro", SqlDbType.VarChar, 50).Value = usuarioRegistro;
+            cmd.Parameters.Add("@MotivoCambio", SqlDbType.NVarChar, 200).Value = (object?)vm.MotivoCambio ?? DBNull.Value;
+
+            // Ejecutar y leer los 3 result sets del SP
+            int totalOrigen = 0, candidatas = 0, movidas = 0;
+            var movidasList = new List<object>();
+            var noMovidasList = new List<object>();
+
+            try
+            {
+
+                await using (var rd = await cmd.ExecuteReaderAsync())
+                {
+                    // ---- 1) Totales (primer result set) ----
+                    if (await rd.ReadAsync())
+                    {
+                        // Fallback robusto: intentar por nombre, si falla usar posición 0,1,2
+                        int iTotal = 0, iCand = 1, iMov = 2;
+
+                        try { iTotal = rd.GetOrdinal("TotalOrigen"); } catch { iTotal = 0; }
+                        try { iCand = rd.GetOrdinal("Candidatas"); } catch { iCand = 1; }
+                        try { iMov = rd.GetOrdinal("Movidas"); } catch { iMov = 2; }
+
+                        // Convert.ToInt32 por si viniera como bigint/decimal
+                        totalOrigen = rd.IsDBNull(iTotal) ? 0 : Convert.ToInt32(rd.GetValue(iTotal));
+                        candidatas = rd.IsDBNull(iCand) ? 0 : Convert.ToInt32(rd.GetValue(iCand));
+                        movidas = rd.IsDBNull(iMov) ? 0 : Convert.ToInt32(rd.GetValue(iMov));
+                    }
+                    else
+                    {
+                        // (opcional) Diagnóstico: ver columnas si no hubo filas
+                        // for (int i = 0; i < rd.FieldCount; i++) System.Diagnostics.Debug.WriteLine($"[Totales] {i}:{rd.GetName(i)}");
+                    }
+
+                    // ---- 2) Movidas (segundo result set) ----                    
+                    if (await rd.NextResultAsync())
+                    {
+                        // lee por posición para evitar alias distintos
+                        int oIdCita = -1, oIdPaciente = -1, oOri = -1, oDst = -1, oFecha = -1, oHorario = -1, oEsp = -1;
+
+                        // mapear por nombre si están, si no usa posiciones conocidas
+                        // IdCitaGeneral, IdPaciente, IdMedicoOrigen, IdMedicoDestino, FechaProximaVisita, IdHorario, IdEspecialidad
+                        for (int i = 0; i < rd.FieldCount; i++)
+                        {
+                            var name = rd.GetName(i);
+                            if (name.Equals("IdCitaGeneral", StringComparison.OrdinalIgnoreCase)) oIdCita = i;
+                            else if (name.Equals("IdPaciente", StringComparison.OrdinalIgnoreCase)) oIdPaciente = i;
+                            else if (name.Equals("IdMedicoOrigen", StringComparison.OrdinalIgnoreCase)) oOri = i;
+                            else if (name.Equals("IdMedicoDestino", StringComparison.OrdinalIgnoreCase)) oDst = i;
+                            else if (name.Equals("FechaProximaVisita", StringComparison.OrdinalIgnoreCase)) oFecha = i;
+                            else if (name.Equals("IdHorario", StringComparison.OrdinalIgnoreCase)) oHorario = i;
+                            else if (name.Equals("IdEspecialidad", StringComparison.OrdinalIgnoreCase)) oEsp = i;
+                        }
+                        // fallback por posición estándar si algún índice no se encontró
+                        if (oIdCita < 0) oIdCita = 0;
+                        if (oIdPaciente < 0) oIdPaciente = 1;
+                        if (oOri < 0) oOri = 2;
+                        if (oDst < 0) oDst = 3;
+                        if (oFecha < 0) oFecha = 4;
+                        if (oHorario < 0) oHorario = 5;
+                        if (oEsp < 0) oEsp = 6;
+
+                        while (await rd.ReadAsync())
+                        {
+                            movidasList.Add(new
+                            {
+                                IdCitaGeneral = rd.GetInt32(oIdCita),
+                                IdPaciente = rd.GetInt32(oIdPaciente),
+                                IdMedicoOrigen = rd.GetInt32(oOri),
+                                IdMedicoDestino = rd.GetInt32(oDst),
+                                FechaProximaVisita = rd.GetDateTime(oFecha),
+                                IdHorario = rd.GetInt32(oHorario),
+                                IdEspecialidad = rd.GetInt32(oEsp)
+                            });
+                        }
+                    }
+
+                    // ---- 3) No movidas (tercer result set) ----
+                    if (await rd.NextResultAsync())
+                    {
+                        int oIdCita = -1, oIdPaciente = -1, oNHC = -1, oOri = -1, oFecha = -1, oHorario = -1, oEsp = -1, oMotivo = -1;
+
+                        for (int i = 0; i < rd.FieldCount; i++)
+                        {
+                            var name = rd.GetName(i);
+                            if (name.Equals("IdCitaGeneral", StringComparison.OrdinalIgnoreCase)) oIdCita = i;
+                            else if (name.Equals("IdPaciente", StringComparison.OrdinalIgnoreCase)) oIdPaciente = i;
+                            else if (name.Equals("NHC", StringComparison.OrdinalIgnoreCase)) oNHC = i; // <<< NUEVO
+                            else if (name.Equals("IdMedicoOrigen", StringComparison.OrdinalIgnoreCase)) oOri = i;
+                            else if (name.Equals("FechaProximaVisita", StringComparison.OrdinalIgnoreCase)) oFecha = i;
+                            else if (name.Equals("IdHorario", StringComparison.OrdinalIgnoreCase)) oHorario = i;
+                            else if (name.Equals("IdEspecialidad", StringComparison.OrdinalIgnoreCase)) oEsp = i;
+                            else if (name.Equals("MotivoNoMovimiento", StringComparison.OrdinalIgnoreCase)) oMotivo = i;
+                        }
+                        if (oIdCita < 0) oIdCita = 0;
+                        if (oIdPaciente < 0) oIdPaciente = 1;
+                        if (oNHC < 0) oNHC = 2; // <<< NUEVO: posición por defecto si no se encontró por nombre
+                        if (oOri < 0) oOri = 3;
+                        if (oFecha < 0) oFecha = 4;
+                        if (oHorario < 0) oHorario = 5;
+                        if (oEsp < 0) oEsp = 6;
+                        // oMotivo puede venir al final
+
+                        while (await rd.ReadAsync())
+                        {
+                            noMovidasList.Add(new
+                            {
+                                IdCitaGeneral = rd.GetInt32(oIdCita),
+                                IdPaciente = rd.GetInt32(oIdPaciente),
+                                NHC = oNHC >= 0 && !rd.IsDBNull(oNHC) ? rd.GetString(oNHC) : string.Empty, // <<< NUEVO
+                                IdMedicoOrigen = rd.GetInt32(oOri),
+                                FechaProximaVisita = rd.GetDateTime(oFecha),
+                                IdHorario = rd.GetInt32(oHorario),
+                                IdEspecialidad = rd.GetInt32(oEsp),
+                                MotivoNoMovimiento = (oMotivo >= 0 && !rd.IsDBNull(oMotivo)) ? rd.GetString(oMotivo) : string.Empty
+                            });
+                        }
+                    }
+
+                    //// …y luego retornas el JSON como ya lo hacías
+                    //return Ok(new
+                    //{
+                    //    Totales = new { TotalOrigen = totalOrigen, Candidatas = candidatas, Movidas = movidas },
+                    //    Movidas = movidasList,
+                    //    NoMovidas = noMovidasList
+                    //});
+                }
+
+            }
+            catch (SqlException ex)
+            {
+                return StatusCode(500, new
+                {
+                    Error = "Error ejecutando sp_ReasignarCitasMedico",
+                    ex.Number,
+                    ex.State,
+                    ex.Class,
+                    ex.Procedure,
+                    ex.LineNumber,
+                    Mensaje = ex.Message
+                });
+            }
+
+            return Ok(new
+            {
+                Totales = new { TotalOrigen = totalOrigen, Candidatas = candidatas, Movidas = movidas },
+                Movidas = movidasList,
+                NoMovidas = noMovidasList
+            });
+        }
     }
 
 }

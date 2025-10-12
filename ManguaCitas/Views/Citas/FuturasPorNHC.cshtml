@@ -1,0 +1,230 @@
+﻿@model ManguaCitas.ViewModels.CitasFuturasVM
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = "Citas futuras por NHC";
+}
+
+<style>
+    /* Ajustes visuales suaves para la tarjeta y chips */
+    .paciente-card .card-header {
+        background-color: #f8f9fa !important;
+    }
+
+    .telefonos-wrap .linea-tel {
+        display: flex;
+        align-items: center;
+        padding: .35rem 0;
+        border-bottom: 1px dashed #e5e7eb;
+    }
+
+        .telefonos-wrap .linea-tel:last-child {
+            border-bottom: none;
+        }
+
+    .telefonos-wrap .etiqueta {
+        width: 120px;
+        color: #6c757d;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .telefonos-wrap .numero {
+        font-weight: 600;
+        margin-right: 1rem;
+    }
+
+    .badge-pert {
+        background-color: #e9ecef;
+        color: #343a40;
+    }
+
+    .badge-si {
+        background-color: #28a745;
+    }
+
+    .badge-no {
+        background-color: #dc3545;
+    }
+
+    .icono {
+        width: 18px;
+        text-align: center;
+        margin-right: .4rem;
+    }
+</style>
+
+<div class="card shadow-sm" style="background-color: #e9ecef; margin-top: 15px;">
+    <div class="card-header" style="background-color: #606eb2; color: white;">
+        <h3 class="card-title">
+            <i class="fas fa-calendar-check me-2"></i> Citas futuras por NHC
+        </h3>
+    </div>
+
+    <div class="card-body">
+        <form asp-action="FuturasPorNHC" method="post" class="row g-2 mb-3">
+            @Html.AntiForgeryToken()
+            <div class="col-sm-4">
+                <input asp-for="NHC" class="form-control" placeholder="Ingrese NHC" autocomplete="off" />
+                <span class="text-danger">@Html.ValidationMessageFor(m => m.NHC)</span>
+            </div>
+            <div class="col-sm-3">
+                <button class="btn btn-primary">
+                    <i class="fas fa-search"></i> Buscar
+                </button>
+                <a class="btn btn-outline-secondary ms-2"
+                   href="@Url.Action("FuturasPorNHC", "Citas")">
+                    <i class="fas fa-eraser"></i> Limpiar
+                </a>
+            </div>
+        </form>
+
+        @* ===== Tarjeta del paciente (solo si hay datos) ===== *@
+        @if (Model.PacienteTS != null)
+        {
+            <div class="card mb-3 border border-1 paciente-card">
+                <div class="card-header">
+                    <i class="fas fa-user me-1"></i> Datos del paciente
+                </div>
+                <div class="card-body py-3">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-1"><strong>NHC:</strong> @Model.PacienteTS.NHC</div>
+                            <div class="mb-1"><strong>NOMBRE:</strong> @Model.PacienteTS.Nombre</div>
+                            <div class="mb-1"><strong>Entregó DPI:</strong> @(string.IsNullOrEmpty(Model.PacienteTS.EntregoDPI) ? "-" : Model.PacienteTS.EntregoDPI)</div>
+                            <div class="mb-1"><strong>Dirección:</strong> @(string.IsNullOrEmpty(Model.PacienteTS.Direccion) ? "-" : Model.PacienteTS.Direccion)</div>
+                            <div class="mb-1"><strong>Observaciones:</strong> @(string.IsNullOrEmpty(Model.PacienteTS.Observaciones) ? "-" : Model.PacienteTS.Observaciones)</div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="p-2 rounded border telefonos-wrap">
+                                @* Línea generada para cada teléfono presente *@
+                                @LineaTel("Teléfono 1:", Model.PacienteTS.Telefono1, Model.PacienteTS.PerteneceTelefono1Desc, Model.PacienteTS.PerteneceTelefono1, Model.PacienteTS.ConoceTXTelefono1)
+                                @LineaTel("Teléfono 2:", Model.PacienteTS.Telefono2, Model.PacienteTS.PerteneceTelefono2Desc, Model.PacienteTS.PerteneceTelefono2, Model.PacienteTS.ConoceTXTelefono2)
+                                @LineaTel("Teléfono 3:", Model.PacienteTS.Telefono3, Model.PacienteTS.PerteneceTelefono3Desc, Model.PacienteTS.PerteneceTelefono3, Model.PacienteTS.ConoceTXTelefono3)
+                                @LineaTel("Teléfono 4:", Model.PacienteTS.Telefono4, Model.PacienteTS.PerteneceTelefono4Desc, Model.PacienteTS.PerteneceTelefono4, Model.PacienteTS.ConoceTXTelefono4)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @* ===== Resultados de citas ===== *@
+        @if (Model.GruposPorFecha == null || Model.GruposPorFecha.Count == 0)
+        {
+            if (!string.IsNullOrWhiteSpace(Model.NHC))
+            {
+                <div class="alert alert-info mb-0">
+                    No hay citas futuras para el NHC <strong>@Model.NHC</strong>.
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-secondary mb-0">
+                    Ingrese un NHC para consultar las citas futuras.
+                </div>
+            }
+        }
+        else
+        {
+            <div class="accordion" id="accCitasFuturas">
+                @{
+                    var idx = 0;
+                }
+                @foreach (var kvp in Model.GruposPorFecha.OrderBy(x => x.Key))
+                {
+                    var fecha = kvp.Key;
+                    var citas = kvp.Value.OrderBy(c => c.HoraIni).ToList();
+                    var collapseId = $"collapse_{idx++}";
+
+                    <div class="accordion-item mb-2">
+                        <h2 class="accordion-header" id="heading_@idx">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#@collapseId">
+                                @fecha.ToString("dddd dd/MM/yyyy")
+                                <span class="badge bg-secondary ms-2">@citas.Count cita(s)</span>
+                            </button>
+                        </h2>
+                        <div id="@collapseId" class="accordion-collapse collapse" data-bs-parent="#accCitasFuturas">
+                            <div class="accordion-body p-2">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="width:160px;">Horario</th>
+                                                <th>Especialidad</th>
+                                                <th>Médico</th>
+                                                <th>Tipo de cita</th>
+                                                <th style="width:1%; white-space:nowrap;">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var c in citas)
+                                            {
+                                                <tr>
+                                                    <td class="text-nowrap">
+                                                        @($"{c.HoraIni:hh\\:mm}") - @($"{c.HoraFn:hh\\:mm}")
+                                                    </td>
+                                                    <td>@c.NombreEspecialidad</td>
+                                                    <td>@(string.IsNullOrWhiteSpace(c.NombreMedico) ? "-" : c.NombreMedico)</td>
+                                                    <td>@(string.IsNullOrEmpty(c.TipoCita) ? "-" : c.TipoCita)</td>
+                                                    <td class="text-nowrap">
+                                                        <a class="btn btn-xs btn-outline-primary" href="@Url.Action("Details", "Citas", new { id = c.IdCitaGeneral })" title="Ver detalle">
+                                                            <i class="fas fa-eye"></i>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@functions {
+    // Renderiza el chip "Conoce Dx": Sí/No/-
+    IHtmlContent ChipConoce(string? valorSN)
+    {
+        if (string.IsNullOrWhiteSpace(valorSN))
+            return new HtmlString("<span class=\"badge bg-secondary\">-</span>");
+
+        var si = valorSN.Trim().Equals("S", StringComparison.OrdinalIgnoreCase);
+        var html = si
+            ? "<span class=\"badge badge-si\"><i class=\"fas fa-check me-1\"></i>Sí</span>"
+            : "<span class=\"badge badge-no\"><i class=\"fas fa-times me-1\"></i>No</span>";
+        return new HtmlString(html);
+    }
+
+    // Genera una línea de teléfono bonita: "Teléfono 1: 5555-5555  [Pertenece: Madre (MAD)]  [Conoce Dx: Sí/No]"
+    IHtmlContent LineaTel(string etiqueta, string? tel, string? perteneceDesc, string? perteneceAbrev, string? conoceSN)
+    {
+        if (string.IsNullOrWhiteSpace(tel))
+            return Html.Raw(""); // no renderiza la fila si no hay número
+
+        var pertText = "-";
+        if (!string.IsNullOrWhiteSpace(perteneceDesc) || !string.IsNullOrWhiteSpace(perteneceAbrev))
+        {
+            pertText = $"{(perteneceDesc ?? "-")}" + (string.IsNullOrWhiteSpace(perteneceAbrev) ? "" : $" ({perteneceAbrev})");
+        }
+
+        var conoce = ChipConoce(conoceSN);
+
+        var builder = new System.Text.StringBuilder();
+        builder.Append("<div class=\"linea-tel\">");
+        builder.Append($"<div class=\"etiqueta\"><span class=\"icono\"><i class=\"fas fa-phone\"></i></span>{etiqueta}</div>");
+        builder.Append($"<div class=\"numero me-3\">{tel}</div>");
+        builder.Append($"<div class=\"me-3\"><span class=\"badge badge-pert\"><i class=\"fas fa-user-tag me-1\"></i>{pertText}</span></div>");
+        builder.Append("<div class=\"me-2\">");
+        builder.Append($"<span class=\"me-1 text-muted\">Conoce Dx:</span>");
+        builder.Append(((HtmlString)conoce).ToString());
+        builder.Append("</div>");
+        builder.Append("</div>");
+
+        return new HtmlString(builder.ToString());
+    }
+}
